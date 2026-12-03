@@ -2,7 +2,7 @@
 
 분배함수로부터 열역학량을 유도하고 그 일관성을 자동 검증하는 서비스.
 
-🔗 **배포**: https://ztot.fly.dev
+🔗 **배포**: ____ (Vercel 기본 도메인, 배포 후 채움)
 
 > [!Note] 
 > 이 프로젝트는 열및통계물리 과목의 과제로 시작되었으며, 과제 기간(~2026.12.15)에는 PR과 이슈 제안은 받지 않습니다.
@@ -16,17 +16,31 @@
 
 ## 기술 스택
 
-| 분류                | 기술                                   | 비고 (역할 및 상세)                                 |
-| ----------------- | ------------------------------------ | -------------------------------------------- |
-| **Core Engine**   | **Rust**                             | 고성능 수치 계산 엔진 (`PyO3`·`maturin`으로 Python 바인딩) |
-| **Backend**       | **Python, FastAPI**                  | REST API 서버, 수식·과학 연산 (`SymPy`, `SciPy`)     |
-| **Frontend**      | **TypeScript, React, Vite**          | 웹 UI 및 데이터 시각화 (`ECharts`)                   |
-| **Database**      | **PostgreSQL**                       | 메인 RDBMS (`SQLAlchemy` ORM)                  |
-| **Auth**          | **Authlib**                          | OIDC, Google 소셜 로그인                          |
-| **Infra & CI/CD** | **Docker, Fly.io, GitHub Actions**   | 컨테이너 배포 및 테스트·배포 자동화                         |
-| **Test**          | **proptest, Hypothesis, Playwright** | 속성 기반 단위 테스트(Rust/Python) 및 E2E 테스트          |
+| 분류                | 기술                                         | 비고 (역할 및 상세)                                                                                  |
+| ----------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| **Main Server**   | **Rust, Actix-web**                        | 메인 웹 서버이자 핵심 로직. 공개 REST API, 입력 한도·시간 제한, 표본 추출(대표 시스템 샘플러)과 평균 에너지 검증, Python 모듈 호출 (`reqwest`, `serde`, `rand`) |
+| **Compute**       | **Python, FastAPI**                        | 데이터 구조체·수학·수치 연산 모듈. LaTeX 파싱, 기호 유도, 유형 인식, 수치 곡선 (`SymPy`, `SciPy`, `NumPy`, `Pandas`, `Pydantic`). 외부에 공개하지 않는 내부 REST 서비스 |
+| **Frontend**      | **TypeScript, React, Vite**                | 웹 UI 및 데이터 시각화 (`ECharts`, 수식 표시 `KaTeX`)                                                      |
+| **Database**      | **PostgreSQL**                             | 메인 RDBMS. Rust 서버가 `sqlx`로 접근. 시뮬레이션 기록을 도입할 때 쓴다(분석 기능 자체는 DB 없이 동작)                         |
+| **Auth**          | **Google OIDC** (`openidconnect` 크레이트)     | Google 소셜 로그인. 로그인을 도입할 때 Rust 서버에 붙인다                                                        |
+| **Infra & CI/CD** | **Vercel, Docker, Fly.io, GitHub Actions** | 프론트는 Vercel, Rust 서버와 Python 모듈은 한 컨테이너로 Fly.io에 배포. 테스트·배포 자동화는 GitHub Actions         |
+| **Test**          | **proptest, Hypothesis, Playwright**       | 속성 기반 단위 테스트(Rust/Python) 및 E2E 테스트                                                           |
 
-특정 클라우드에 종속되지 않게 짠다.
+**서비스 구성**
+
+```
+브라우저 ──▶ Vercel (React SPA) ──/api──▶ Rust 서버 (Actix-web, 공개) ──REST(내부)──▶ Python 모듈 (FastAPI)
+                                              │                                      SymPy · SciPy · NumPy · Pandas
+                                              └──▶ PostgreSQL (기록 도입 시)
+```
+
+- Rust 서버와 Python 모듈은 **REST로만** 통신한다. Python을 Rust에 직접 붙이는 방식(PyO3 등)은 쓰지 않는다.
+- Python 모듈은 같은 컨테이너 안에서 `127.0.0.1`에만 열고 외부에 노출하지 않는다. 사용자 입력은 Rust 서버가 크기·시간 한도를 걸어 검증한 뒤 넘기고, Python 호출에는 타임아웃을 둔다.
+- 요청·응답 형식은 Python 쪽에서 `Pydantic` 모델로 정의해 OpenAPI로 드러내고, Rust 쪽은 `serde` 구조체로 맞춘다. 두 쪽이 어긋나지 않는지는 통합 테스트로 확인한다.
+- 프론트는 Vercel의 rewrite로 `/api/*`를 Rust 서버에 전달한다(같은 출처로 보이므로 CORS 설정이 필요 없다). 개발 중에는 Vite 프록시가 같은 일을 한다.
+- Vercel은 정적 SPA 호스팅에만 쓴다. Rust 서버는 상주 프로세스라 컨테이너로 배포한다(Vercel Rust 런타임은 베타이고 함수 단위로 동작한다).
+
+특정 클라우드에 종속되지 않게 짠다. 서버는 Docker 이미지 하나이고 프론트는 정적 빌드라 호스트를 바꿔도 코드를 고치지 않는다.
 (순수 Postgres · 설정은 전부 `.env`, **비밀키 커밋 금지**).
 이렇게 한 이유와 대안 비교는 [docs/DECISIONS.md](./docs/DECISIONS.md) 참고.
 
@@ -34,28 +48,31 @@
 
 ```
 ZtoT/
-├── engine/           # Core Engine — Rust 수치 계산 (PyO3·maturin으로 Python 모듈 빌드)
-│   ├── src/          #   계(모델)별 분배함수 → 열역학량 유도 · 미시 상태 시뮬레이션
+├── backend/          # Rust 메인 서버 (Actix-web)
+│   ├── src/          #   공개 REST API · 입력 한도·시간 제한 · Python 모듈 호출 · 대표 시스템 샘플러(표본 추출) · 평균 에너지 검증 · DB 접근(sqlx) · 인증
+│   ├── migrations/   #   DB 스키마·마이그레이션 (기록 도입 시)
 │   └── tests/        #   proptest 속성 기반 테스트
-├── backend/          # FastAPI REST API
-│   ├── app/          #   라우터 · 시뮬레이션 실행·결과 · 자동 일관성 검증(여러 분배함수의 유도값·시뮬레이션 값 등 구한 값 전부를 서로 비교, SymPy·SciPy) · DB 모델(시뮬레이션 기록, SQLAlchemy) · 인증(Authlib)
-│   ├── migrations/   # DB 스키마·마이그레이션
+├── compute/          # Python 모듈 (FastAPI, 내부 전용)
+│   ├── app/          #   LaTeX 파싱 · 기호 유도(SymPy) · 유형 인식 · 수치 곡선(SciPy·NumPy) · 요청·응답 모델(Pydantic)
 │   └── tests/        #   Hypothesis 속성 기반 테스트
-├── frontend/         # React + TypeScript + Vite
-│   ├── src/          #   페이지(랜딩·모델 목록·시뮬레이션·검증) · 미시 움직임 애니메이션 · ECharts 시각화
+├── frontend/         # React + TypeScript + Vite (Vercel 배포)
+│   ├── src/          #   입력·미리보기 · 결과·그래프(ECharts) · 대표 시스템 애니메이션
 │   └── e2e/          #   Playwright E2E 테스트
 ├── docs/             # 프로젝트 문서 (DECISIONS 등)
 ├── .github/          # CI/CD 워크플로 (GitHub Actions) · PR / 이슈 템플릿
-├── Dockerfile        # 컨테이너 이미지
-└── fly.toml          # Fly.io 배포 설정
+├── Dockerfile        # 서버 컨테이너 이미지 (Rust 서버 + Python 모듈)
+├── fly.toml          # Fly.io 배포 설정
+└── vercel.json       # Vercel 설정 (프론트 빌드 · /api rewrite)
 ```
 
 ## 배포 & 도메인
 
-지금 사이트는 **임시 도메인 `ztot.fly.dev`** 이다.
+사이트는 **Vercel 기본 도메인(`*.vercel.app`)** 을 임시로 쓴다. 서버는 Fly.io 기본 도메인(`ztot.fly.dev`)에 두고 프론트가 `/api`로 호출한다. 서버 주소는 사용자가 직접 입력하지 않는다.
 
-구조: **GitHub → GitHub Actions → Fly.io** (등록처·DNS 없이 Fly.io 기본 도메인 사용).
-`main` 브랜치에 push되면 GitHub Actions가 CI를 돌리고, 통과하면 Docker 이미지를 빌드해 Fly.io에 배포한다.
+구조:
+- **프론트**: GitHub → Vercel. `frontend/`를 정적으로 빌드해 배포한다.
+- **서버**: GitHub → GitHub Actions → Fly.io. `main` 브랜치에 push되면 GitHub Actions가 CI(Rust · Python · Frontend)를 돌리고, 통과하면 Docker 이미지(Rust 서버 + Python 모듈)를 빌드해 Fly.io에 배포한다.
+
 추후 커스텀 도메인으로 연결한다.
 
 ## 주요 페이지
@@ -71,29 +88,32 @@ ZtoT/
 
 ## 로컬 실행
 
-사전 준비: Rust, Python, Node, PostgreSQL
+사전 준비: Rust, Python, Node (시뮬레이션 기록을 도입한 뒤에는 PostgreSQL)
 
 ```bash
 git clone https://github.com/sorryu/ZtoT
 ```
-###### 1. Engine (Rust → Python 모듈)
+###### 1. Compute (Python 모듈) → http://127.0.0.1:8001
+Rust 서버보다 먼저 띄웁니다. 내부 전용이라 `127.0.0.1`에만 엽니다.
 ```bash
-cd engine
-maturin develop
+cd compute
+pip install -r requirements.txt
+uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
 ```
-###### 2. Backend  → http://localhost:8000
+###### 2. Backend (Rust 서버) → http://localhost:8000
 ```bash
 cd backend
-AUTH_DEV_BYPASS=true uvicorn app.main:app --reload
+AUTH_DEV_BYPASS=true cargo run
 ```
 ###### 3. Frontend → http://localhost:5173
+`/api` 요청은 Vite 프록시가 Rust 서버(8000)로 넘깁니다.
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-로그인은 **개발용 우회**로 건너뜁니다. 백엔드를 `AUTH_DEV_BYPASS=true`로 띄우면 Google OAuth 없이 로그인된 상태로 시작합니다.
+로그인을 도입한 뒤의 로컬 개발은 **개발용 우회**로 로그인을 건너뜁니다. Rust 서버를 `AUTH_DEV_BYPASS=true`로 띄우면 Google OAuth 없이 로그인된 상태로 시작합니다.
 이 옵션은 개발 환경에서만 동작하며, Fly.io 배포에서는 켜지지 않습니다.
 
 ## 작업 관리

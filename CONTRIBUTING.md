@@ -11,7 +11,7 @@
 
 - **첫 기여**라면 [`good first issue`](https://github.com/sorryu/ZtoT/labels/good%20first%20issue) 라벨이 붙은 이슈부터. 비밀키 없이 바로 시작할 수 있는 작은 작업들입니다.
 - **막히면** 이슈에 코멘트를 남겨 주세요.
-- 로컬 실행은 [README](./README.md) "로컬 실행" 참고 (Engine → Backend → Frontend).
+- 로컬 실행은 [README](./README.md) "로컬 실행" 참고 (Compute → Backend → Frontend).
 
 ---
 
@@ -32,7 +32,7 @@ git switch -c feat/ising-model upstream/main
 ```
 
 > `origin` = 내 포크, `upstream` = 본 레포(`sorryu/ZtoT`).
-> 백엔드를 `AUTH_DEV_BYPASS=true`로 띄우면 Google OAuth 시크릿 없이 로그인된 상태로 시작한다.
+> 로그인을 도입한 뒤에는 Rust 서버를 `AUTH_DEV_BYPASS=true`로 띄우면 Google OAuth 시크릿 없이 로그인된 상태로 시작한다.
 
 ---
 
@@ -88,8 +88,8 @@ GitHub Flow 기준. `main`이 곧 배포본이다.
 6. **작은 포커스 단위**로 하나씩 올린다.
 
 ### 작업 경계 (충돌 최소화)
-- 계(모델) 단위, 층(`engine/` `backend/` `frontend/`) 단위로 브랜치를 나눈다.
-- 층 사이 인터페이스(PyO3 함수 시그니처, API 스키마)를 바꿀 땐 미리 이슈에서 공유.
+- 계(모델) 단위, 층(`backend/` `compute/` `frontend/`) 단위로 브랜치를 나눈다.
+- 층 사이 인터페이스(Rust ↔ Python 요청·응답 모델, 공개 API 스키마)를 바꿀 땐 미리 이슈에서 공유.
 - 새 계를 추가하는 PR은 해당 계의 속성 기반 테스트(proptest·Hypothesis)를 포함한다.
 - 작업 전 항상 `git fetch upstream` 후 `upstream/main`에서 분기.
 
@@ -112,11 +112,11 @@ GitHub Flow 기준. `main`이 곧 배포본이다.
 
 | 층 | 포맷 | 린트 | 테스트 |
 |----|------|------|--------|
-| engine (Rust) | `cargo fmt` | `cargo clippy` | `cargo test` (proptest) |
-| backend (Python) | 미설정 | 미설정 | `pytest` (Hypothesis) |
+| backend (Rust) | `cargo fmt` | `cargo clippy` | `cargo test` (proptest) |
+| compute (Python) | 미설정 | 미설정 | `pytest` (Hypothesis) |
 | frontend (TypeScript) | 미설정 | `npm run typecheck`, ESLint는 미설정 | Playwright |
 
-- backend·frontend의 포맷터·린터는 **아직 미설정** — CI를 만들 때 정하고 이 표를 갱신한다.
+- compute·frontend의 포맷터·린터는 **아직 미설정** — CI를 만들 때 정하고 이 표를 갱신한다.
 - 비밀키·토큰 커밋 금지. `.env`에만 두고, 새 키는 `.env.example`에 이름만 추가.
 
 ---
@@ -127,8 +127,9 @@ GitHub Flow 기준. `main`이 곧 배포본이다.
 
 | 항목 | 금지 | 사용 |
 |------|------|------|
-| DB | 벤더 전용 Auth/RLS | 순수 Postgres + SQLAlchemy |
-| 인증 | 매니지드 인증(Auth0·Firebase 등) | Authlib (Google OIDC) |
+| DB | 벤더 전용 Auth/RLS | 순수 Postgres + sqlx |
+| 인증 | 매니지드 인증(Auth0·Firebase 등) | `openidconnect` (Google OIDC) |
+| 호스팅 | 특정 호스트 전용 기능(Vercel·Fly.io 전용 API 등)에 의존하는 코드 | Docker 이미지(서버) + 정적 빌드(프론트) |
 | 설정 | 하드코딩 | 전부 `.env` |
 | 로그인 우회 | 운영에서 `AUTH_DEV_BYPASS` 사용 | 개발 환경 전용 (운영에서는 무시) |
 
@@ -138,7 +139,7 @@ GitHub Flow 기준. `main`이 곧 배포본이다.
 
 PR을 열거나 `main`에 push하면 자동으로 돈다.
 
-- **CI** (GitHub Actions, `.github/workflows/`): `cargo test` → `maturin develop` → `pytest` → `npm ci && npm run build` → Playwright. 로컬에서 같은 순서로 미리 재현할 수 있다.
-- **CD** (Fly.io): `main` 머지 시 CI 통과 후 Docker 이미지를 빌드해 배포한다. 구조는 README "배포 & 도메인" 참고.
+- **CI** (GitHub Actions, `.github/workflows/`): `cargo test` → `pytest` → `npm ci && npm run build` → Playwright. 로컬에서 같은 순서로 미리 재현할 수 있다.
+- **CD**: `main` 머지 시 CI 통과 후 서버(Rust + Python 모듈)는 Docker 이미지를 빌드해 Fly.io에 배포하고, 프론트는 Vercel이 빌드·배포한다. 구조는 README "배포 & 도메인" 참고.
 
 > CI가 빨가면 머지 불가(required check) — 로컬에서 미리 재현해 고칠 것.
