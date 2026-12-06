@@ -88,7 +88,17 @@ ZtoT/
 
 ## 로컬 실행
 
-사전 준비: Rust, Python, Node (시뮬레이션 기록을 도입한 뒤에는 PostgreSQL)
+**사전 준비** (시뮬레이션 기록을 도입한 뒤에는 PostgreSQL도 필요)
+
+| 도구 | 확인한 버전 | 설치 | 확인 |
+|------|-------------|------|------|
+| Git | 2.50 | macOS는 Xcode Command Line Tools에 들어 있다 | `git --version` |
+| Rust (rustup, stable) | 1.88 | [rustup.rs](https://rustup.rs). `actix-web` `reqwest` `serde` `rand` `proptest`가 이 버전에서 컴파일되는 것을 확인했다 | `rustc --version` |
+| Python | 3.15 | [python.org](https://www.python.org/downloads/) 또는 `uv python install`. `SymPy` `SciPy` `NumPy` `Pandas` `FastAPI` `Pydantic` `Hypothesis`가 이 버전에서 설치되는 것을 확인했다 | `python3 --version` |
+| Node.js | 22.23 | [nodejs.org](https://nodejs.org/). Vite 8이 `^20.19.0 \|\| >=22.12.0`을 요구한다 | `node --version` |
+
+- `SymPy`의 LaTeX 파서(`parse_latex`, antlr 백엔드)는 `antlr4-python3-runtime` **4.11.x**가 있어야 동작한다. 최신 4.13을 설치하면 `ImportError`가 나므로 `antlr4-python3-runtime==4.11.1`로 고정한다(SymPy 1.14, Python 3.15에서 확인).
+- Docker는 서버 이미지를 빌드·배포할 때만 쓰고, 아래 로컬 실행에는 필요 없다.
 
 ```bash
 git clone https://github.com/sorryu/ZtoT
