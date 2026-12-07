@@ -88,7 +88,7 @@ ZtoT/
 
 ## 로컬 실행
 
-**사전 준비** (시뮬레이션 기록을 도입한 뒤에는 PostgreSQL도 필요)
+**사전 준비** (시뮬레이션 기록을 도입한 뒤에는 PostgreSQL도 필요. 아래 Docker로 띄울 수 있다)
 
 | 도구 | 확인한 버전 | 설치 | 확인 |
 |------|-------------|------|------|
@@ -98,7 +98,8 @@ ZtoT/
 | Node.js | 22.23 | [nodejs.org](https://nodejs.org/). Vite 8이 `^20.19.0 \|\| >=22.12.0`을 요구한다 | `node --version` |
 
 - `SymPy`의 LaTeX 파서(`parse_latex`, antlr 백엔드)는 `antlr4-python3-runtime` **4.11.x**가 있어야 동작한다. 최신 4.13을 설치하면 `ImportError`가 나므로 `antlr4-python3-runtime==4.11.1`로 고정한다(SymPy 1.14, Python 3.15에서 확인).
-- Docker는 서버 이미지를 빌드·배포할 때만 쓰고, 아래 로컬 실행에는 필요 없다.
+- Docker는 서버 이미지를 빌드·배포할 때와 **로컬 Postgres를 띄울 때만** 쓴다. DB 없이도 아래 로컬 실행이 된다(`DATABASE_URL`을 비워 두면 Rust 서버가 DB 없이 기동한다).
+- **로컬 Postgres (선택)**: 레포 루트에서 `docker compose up -d --wait`로 띄우고, 서버를 띄우는 셸에서 `export DATABASE_URL=postgres://ztot:ztot@localhost:5432/ztot`를 준다(`.env.example`에도 같은 값이 주석으로 있다). 기동 때 마이그레이션이 적용된다. 종료는 `docker compose down`이다.
 
 ```bash
 git clone https://github.com/sorryu/ZtoT

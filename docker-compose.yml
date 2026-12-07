@@ -1,0 +1,21 @@
+# 로컬 개발용 Postgres. 비밀키가 아니라 로컬 전용 값이다(운영과 무관).
+# 기동: docker compose up -d   /   종료: docker compose down   /   데이터까지 삭제: docker compose down -v
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ztot
+      POSTGRES_PASSWORD: ztot
+      POSTGRES_DB: ztot
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ztot -d ztot"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:
