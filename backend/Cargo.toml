@@ -5,3 +5,4 @@ edition = "2024"
 
 [dependencies]
 actix-web = "4.17.0"
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "postgres", "migrate", "macros"] }
