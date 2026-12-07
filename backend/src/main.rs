@@ -5,6 +5,10 @@ const DEFAULT_ADDR: &str = "127.0.0.1:8000";
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
+    // 현재 디렉터리와 그 상위 폴더에서 `.env`를 찾아 환경 변수로 읽는다(레포 루트의 `.env`).
+    // 이미 설정된 환경 변수는 덮어쓰지 않고, `.env`가 없어도 괜찮다.
+    dotenvy::dotenv().ok();
+
     let addr = std::env::var("BACKEND_ADDR")
         .ok()
         .filter(|v| !v.is_empty())
