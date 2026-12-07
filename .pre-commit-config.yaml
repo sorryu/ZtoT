@@ -1,0 +1,28 @@
+# 커밋 전 포맷·린트 검사. CI는 같은 명령을 쓴다(아래 각 hook의 명령 참고).
+# 설치: pipx install pre-commit (또는 uv tool install pre-commit) → pre-commit install
+repos:
+  # Python (compute/): ruff check + ruff format. 설정은 compute/ruff.toml
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        files: ^compute/
+      - id: ruff-format
+        files: ^compute/
+
+  # frontend/: prettier. 설정은 frontend/.prettierrc.json
+  - repo: https://github.com/pre-commit/mirrors-prettier
+    rev: v3.1.0  # 안정판 마지막 태그(이후는 4.0 알파뿐)
+    hooks:
+      - id: prettier
+        files: ^frontend/
+
+  # Rust (backend/): rustfmt. 로컬에 설치된 cargo를 쓴다.
+  - repo: local
+    hooks:
+      - id: rustfmt
+        name: rustfmt
+        entry: cargo fmt --manifest-path backend/Cargo.toml --
+        language: system
+        files: ^backend/.*\.rs$
+        pass_filenames: false

@@ -1,0 +1,7 @@
+# Python 린터·포매터 설정. pre-commit과 CI가 같은 파일을 쓴다.
+line-length = 100
+target-version = "py311"
+
+[lint]
+# E/W: pycodestyle, F: pyflakes, I: import 정렬
+select = ["E", "W", "F", "I"]
