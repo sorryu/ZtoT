@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+pydantic
+sympy
+scipy
+numpy
+pandas
+hypothesis
+# SymPy의 parse_latex(antlr 백엔드)는 4.11.x가 있어야 동작한다(README 참고).
+antlr4-python3-runtime==4.11.1
+
+# 테스트 (pytest는 본문 지정, httpx는 FastAPI TestClient 요구)
+pytest
+httpx
