@@ -1,0 +1,95 @@
+# PR 검사. 각 단계는 로컬에서 같은 명령으로 돌릴 수 있다(README·CONTRIBUTING 참고).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # 포맷·린트: 로컬 pre-commit과 같은 규칙(.pre-commit-config.yaml)
+  pre-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pre-commit
+      - run: pre-commit run --all-files --show-diff-on-failure
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ztot
+          POSTGRES_PASSWORD: ztot
+          POSTGRES_DB: ztot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ztot -d ztot"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      # DB 테스트(마이그레이션 적용)가 이 값이 있을 때만 돈다. docker-compose.yml과 같은 로컬 전용 값이다.
+      DATABASE_URL: postgres://ztot:ztot@localhost:5432/ztot
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup component add rustfmt clippy
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            backend/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('backend/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  compute:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: compute
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          allow-prereleases: true
+          cache: pip
+          cache-dependency-path: compute/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
