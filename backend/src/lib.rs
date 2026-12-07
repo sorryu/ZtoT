@@ -1,5 +1,7 @@
 use actix_web::{HttpResponse, Responder, get, web};
 
+pub mod db;
+
 #[get("/health")]
 async fn health() -> impl Responder {
     HttpResponse::Ok().body("ok")
