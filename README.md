@@ -108,9 +108,12 @@ git clone https://github.com/sorryu/ZtoT
 Rust 서버보다 먼저 띄웁니다. 내부 전용이라 `127.0.0.1`에만 엽니다.
 ```bash
 cd compute
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
 ```
+가상환경(`.venv`)이 필요합니다. macOS(Homebrew) Python은 시스템에 직접 설치하는 것을 막고(PEP 668 `externally-managed-environment`), `pip` 명령 없이 `pip3`만 있을 수 있습니다. 가상환경을 활성화하면 `pip`를 그대로 쓸 수 있습니다. 새 터미널에서는 `source .venv/bin/activate`를 다시 합니다. 확인: `curl http://127.0.0.1:8001/health` → `{"status":"ok"}`
 ###### 2. Backend (Rust 서버) → http://localhost:8000
 ```bash
 cd backend
@@ -125,6 +128,7 @@ npm run dev
 ```
 
 로그인을 도입한 뒤의 로컬 개발은 **개발용 우회**로 로그인을 건너뜁니다. Rust 서버를 `AUTH_DEV_BYPASS=true`로 띄우면 Google OAuth 없이 로그인된 상태로 시작합니다.
+확인: `curl http://localhost:5173/api/me`(Vite 프록시 경유) 또는 `curl http://localhost:8000/api/me` → `{"id":"dev","email":"dev@localhost","name":"Dev User"}`. 우회를 켜지 않으면 `401`입니다. 첫 `cargo run`은 빌드 때문에 몇 분 걸릴 수 있습니다.
 이 옵션은 개발 환경에서만 동작하며, Fly.io 배포에서는 켜지지 않습니다.
 
 ## 작업 관리
