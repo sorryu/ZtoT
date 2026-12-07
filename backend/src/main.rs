@@ -25,10 +25,21 @@ async fn main() -> std::io::Result<()> {
         None => None,
     };
 
+    // 로그인 우회는 개발 환경에서만 켜진다. 값이 켜져 있어도 개발 환경이 아니면 무시한다.
+    let auth = ztot_backend::auth::AuthConfig::from_env();
+    let requested = std::env::var("AUTH_DEV_BYPASS").is_ok_and(|v| !v.is_empty());
+    if auth.bypass_enabled() {
+        println!("AUTH_DEV_BYPASS: 켜짐(고정 dev 사용자)");
+    } else if requested {
+        println!("AUTH_DEV_BYPASS: 무시됨(개발 환경이 아니거나 값이 true/1이 아님)");
+    }
+
     println!("listening on http://{addr}");
 
     HttpServer::new(move || {
-        let app = App::new().configure(ztot_backend::configure);
+        let app = App::new()
+            .app_data(web::Data::new(auth))
+            .configure(ztot_backend::configure);
         match &pool {
             Some(pool) => app.app_data(web::Data::new(pool.clone())),
             None => app,
