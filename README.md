@@ -103,7 +103,9 @@ ZtoT/
 
 ```bash
 git clone https://github.com/sorryu/ZtoT
+cd ZtoT
 ```
+아래 1~3단계의 서버는 모두 계속 떠 있어야 하므로 **단계마다 새 터미널**에서 레포 루트(`ZtoT/`)부터 실행합니다.
 ###### 1. Compute (Python 모듈) → http://127.0.0.1:8001
 Rust 서버보다 먼저 띄웁니다. 내부 전용이라 `127.0.0.1`에만 엽니다.
 ```bash
