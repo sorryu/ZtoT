@@ -1,0 +1,22 @@
+# 환경 변수·비밀키 (이름만 .env.example에 둔다)
+.env
+.env.*
+!.env.example
+
+# Rust
+target/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.hypothesis/
+
+# OS · 에디터
+.DS_Store
+.idea/
+
+# 로컬 에이전트 설정
+.claude/settings.local.json
