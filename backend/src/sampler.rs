@@ -27,6 +27,8 @@ pub enum Single {
 pub struct Animation {
     pub verification: Value,
     pub kind: &'static str,
+    /// `spins`일 때 배치: `ring`(이웃끼리 결합한 고리) 또는 `grid`(독립 스핀).
+    pub layout: Option<&'static str>,
     pub frames: Vec<Value>,
     pub warnings: Vec<Value>,
 }
@@ -198,8 +200,208 @@ pub fn run(
     Animation {
         verification,
         kind,
+        layout: None,
         frames,
         warnings,
+    }
+}
+
+fn verification_json(mean_energy: f64, standard_error: f64, u: f64) -> Value {
+    let passed = (mean_energy - u).abs() <= 3.0 * standard_error.max(1e-12 * u.abs().max(1.0));
+    json!({
+        "mean_energy": mean_energy,
+        "u": u,
+        "standard_error": standard_error,
+        "passed": passed,
+    })
+}
+
+fn display_warning(n: usize) -> Vec<Value> {
+    if n > DISPLAY_PARTICLES {
+        vec![json!({
+            "code": "particle-display-limit",
+            "message": format!("입자 {n}개 중 {DISPLAY_PARTICLES}개만 담았습니다."),
+        })]
+    } else {
+        Vec::new()
+    }
+}
+
+/// 1차원 이징 고리(외부장 없음, E = −J Σ sᵢsᵢ₊₁, 주기 경계).
+///
+/// - 검증: 끊긴 결합 수 k는 결합마다 독립인 베르누이(p = e^(−βJ)/(2cosh βJ))의 합을
+///   "k가 짝수"로 조건부한 분포라서, 그 분포에서 정확한 표본을 뽑아 평균 에너지를 U와 비교한다.
+/// - 프레임: 정확한 평형 배치에서 시작해 프레임마다 메트로폴리스로 한 번 훑는다(N번 뒤집기 시도).
+pub fn ising_ring(
+    n: usize,
+    j: f64,
+    temperature: f64,
+    u: f64,
+    frame_count: usize,
+    seed: u64,
+) -> Animation {
+    let mut rng = StdRng::seed_from_u64(seed);
+    let beta = 1.0 / temperature;
+    // p = P(결합이 끊김) = 1 / (1 + e^(2βJ))
+    let p = 1.0 / (1.0 + (2.0 * beta * j).exp());
+
+    // k(끊긴 결합 수, 짝수)의 정확한 분포 → 누적 분포
+    let ln_p = p.ln();
+    let ln_q = (1.0 - p).ln();
+    let mut log_w: Vec<(usize, f64)> = Vec::new();
+    let mut ln_choose = 0.0; // ln C(n, k)
+    for k in 0..=n {
+        if k > 0 {
+            ln_choose += ((n - k + 1) as f64).ln() - (k as f64).ln();
+        }
+        if k % 2 == 0 {
+            log_w.push((k, ln_choose + k as f64 * ln_p + (n - k) as f64 * ln_q));
+        }
+    }
+    let max = log_w
+        .iter()
+        .map(|&(_, w)| w)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let mut total = 0.0;
+    let cumulative: Vec<f64> = log_w
+        .iter()
+        .map(|&(_, w)| {
+            total += (w - max).exp();
+            total
+        })
+        .collect();
+    let energy_of = |k: usize| -j * (n as f64 - 2.0 * k as f64);
+    let draws: Vec<f64> = (0..VERIFY_SAMPLES)
+        .map(|_| {
+            let x = rng.random::<f64>() * total;
+            let i = cumulative
+                .partition_point(|&c| c <= x)
+                .min(cumulative.len() - 1);
+            energy_of(log_w[i].0)
+        })
+        .collect();
+    let (mean, sd) = mean_sd(&draws);
+    let verification = verification_json(mean, sd / (VERIFY_SAMPLES as f64).sqrt(), u);
+
+    // 정확한 평형 배치: 결합을 독립으로 뽑고 끊긴 수가 짝수일 때 받는다.
+    let mut spins = vec![1i8; n];
+    loop {
+        let bonds: Vec<bool> = (0..n).map(|_| rng.random::<f64>() < p).collect();
+        if bonds.iter().filter(|&&b| b).count() % 2 == 0 {
+            spins[0] = if rng.random::<bool>() { 1 } else { -1 };
+            for i in 1..n {
+                spins[i] = if bonds[i - 1] {
+                    -spins[i - 1]
+                } else {
+                    spins[i - 1]
+                };
+            }
+            break;
+        }
+    }
+    let ring_energy = |s: &[i8]| -> f64 {
+        -j * (0..n)
+            .map(|i| f64::from(s[i] * s[(i + 1) % n]))
+            .sum::<f64>()
+    };
+    let mut energy = ring_energy(&spins);
+    let shown = n.min(DISPLAY_PARTICLES);
+    let mut frames = Vec::with_capacity(frame_count);
+    for f in 0..frame_count {
+        if f > 0 && n > 1 {
+            for _ in 0..n {
+                let i = rng.random_range(0..n);
+                let left = spins[(i + n - 1) % n];
+                let right = spins[(i + 1) % n];
+                let de = 2.0 * j * f64::from(spins[i]) * f64::from(left + right);
+                if de <= 0.0 || rng.random::<f64>() < (-de * beta).exp() {
+                    spins[i] = -spins[i];
+                    energy += de;
+                }
+            }
+        }
+        frames.push(json!({ "energy": energy, "spins": &spins[..shown] }));
+    }
+
+    Animation {
+        verification,
+        kind: "spins",
+        layout: Some("ring"),
+        frames,
+        warnings: display_warning(n),
+    }
+}
+
+/// 서로 독립인 2상태 스핀 N개. 상태 0(낮은 준위)이 ↑(+1), 1이 ↓(−1)이다.
+/// 프레임마다 스핀을 확률 1/4로 골라 평형 분포에서 다시 뽑는다(열욕 갱신, 평형 분포를 바꾸지 않는다).
+pub fn independent_spins(
+    lo: f64,
+    hi: f64,
+    n: usize,
+    temperature: f64,
+    u: f64,
+    frame_count: usize,
+    seed: u64,
+) -> Animation {
+    let mut rng = StdRng::seed_from_u64(seed);
+    let p_hi = 1.0 / (1.0 + ((hi - lo) / temperature).exp());
+    let draws: Vec<f64> = (0..VERIFY_SAMPLES)
+        .map(|_| if rng.random::<f64>() < p_hi { hi } else { lo })
+        .collect();
+    let (mean, sd) = mean_sd(&draws);
+    let scale = n as f64;
+    let verification =
+        verification_json(mean * scale, sd * scale / (VERIFY_SAMPLES as f64).sqrt(), u);
+
+    let mut up: Vec<bool> = (0..n).map(|_| rng.random::<f64>() >= p_hi).collect();
+    let shown = n.min(DISPLAY_PARTICLES);
+    let mut frames = Vec::with_capacity(frame_count);
+    for f in 0..frame_count {
+        if f > 0 {
+            for s in up.iter_mut() {
+                if rng.random::<f64>() < 0.25 {
+                    *s = rng.random::<f64>() >= p_hi;
+                }
+            }
+        }
+        let n_up = up.iter().filter(|&&s| s).count() as f64;
+        let energy = n_up * lo + (scale - n_up) * hi;
+        let spins: Vec<i8> = up[..shown]
+            .iter()
+            .map(|&s| if s { 1 } else { -1 })
+            .collect();
+        frames.push(json!({ "energy": energy, "spins": spins }));
+    }
+
+    Animation {
+        verification,
+        kind: "spins",
+        layout: Some("grid"),
+        frames,
+        warnings: display_warning(n),
+    }
+}
+
+/// 계를 추론하지 못한 Z: 총 에너지를 평균 U, 분산 T²Cv인 정규분포로 근사한다.
+/// 근사라서 검증(평균 vs U)은 의미가 없어 하지 않는다.
+pub fn energy_approx(
+    u: f64,
+    cv: f64,
+    temperature: f64,
+    frame_count: usize,
+    seed: u64,
+) -> Animation {
+    let mut rng = StdRng::seed_from_u64(seed);
+    let sd = (temperature * temperature * cv.max(0.0)).sqrt();
+    let frames = (0..frame_count)
+        .map(|_| json!({ "energy": u + sd * normal(&mut rng) }))
+        .collect();
+    Animation {
+        verification: Value::Null,
+        kind: "energy",
+        layout: None,
+        frames,
+        warnings: Vec::new(),
     }
 }
 
@@ -224,6 +426,39 @@ mod tests {
         assert_eq!(a.verification["passed"], true);
         assert_eq!(a.frames.len(), 10);
         assert_eq!(a.kind, "levels");
+    }
+
+    #[test]
+    fn ising_ring_mean_matches_u() {
+        // U = −N J [tanh(βJ) (1 + tanh^(N−2)(βJ)) / (1 + tanh^N(βJ))] (외부장 없는 고리)
+        for &(n, j) in &[(8usize, 1.0f64), (5, -0.5), (1, 1.0), (2, 0.7)] {
+            let t: f64 = 1.0;
+            let th = (j / t).tanh();
+            let u =
+                -(n as f64) * j * th * (1.0 + th.powi(n as i32 - 2)) / (1.0 + th.powi(n as i32));
+            let a = ising_ring(n, j, t, u, 20, 3);
+            assert_eq!(a.verification["passed"], true, "n={n} j={j} u={u}");
+            assert_eq!(a.kind, "spins");
+            // 프레임 에너지가 배치와 맞는다
+            let last = a.frames.last().unwrap();
+            let s: Vec<i64> = last["spins"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_i64().unwrap())
+                .collect();
+            let e: f64 = -j * (0..n).map(|i| (s[i] * s[(i + 1) % n]) as f64).sum::<f64>();
+            assert!((e - last["energy"].as_f64().unwrap()).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn independent_spins_mean_matches_u() {
+        let n = 20;
+        let u = -(n as f64) * 1.0f64.tanh();
+        let a = independent_spins(-1.0, 1.0, n, 1.0, u, 10, 1);
+        assert_eq!(a.verification["passed"], true);
+        assert_eq!(a.layout, Some("grid"));
     }
 
     #[test]
