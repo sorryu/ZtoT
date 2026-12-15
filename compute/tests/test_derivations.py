@@ -35,6 +35,13 @@ def test_two_level_matches_design_example() -> None:
     assert len(data["curves"]["cv"]) == 200
 
 
+def test_preview_keeps_input_fraction() -> None:
+    # 정리하면 `(…) e^{-\beta}`가 되지만, 미리보기는 입력한 분수 꼴을 유지한다.
+    r = post(r"\frac{e^2-e^\epsilon}{e^\beta}", {"epsilon": 1.0})
+    assert r.status_code == 200
+    assert r.json()["parse"]["expression_latex"] == r"\frac{e^{2} - e^{\epsilon}}{e^{\beta}}"
+
+
 def test_product_structure_with_left_right() -> None:
     r = post(r"\left(1 + e^{-\beta \epsilon}\right)^{N}", {"epsilon": 1.0, "N": 3})
     assert r.status_code == 200
