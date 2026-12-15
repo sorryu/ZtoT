@@ -181,3 +181,10 @@ button {
 .verify.fail {
   color: var(--error);
 }
+
+h3.sub {
+  margin: 16px 0 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+}
