@@ -205,8 +205,9 @@ export default function SimulationCanvas({
         prevAssign = assign.length ? assign : initialAssign(target)
         assign = assign.length ? reassign(assign, target) : prevAssign.slice()
       } else if (kind === 'spins') {
-        prevSpins = nextSpins.length ? nextSpins : (f.spins ?? [])
-        nextSpins = f.spins ?? []
+        const spins = f.spins ?? []
+        prevSpins = nextSpins.length ? nextSpins : spins
+        nextSpins = spins
       } else if (kind === 'particles' || kind === 'modes') {
         prevVals = nextVals.length ? nextVals : valuesOf(f)
         nextVals = valuesOf(f)
