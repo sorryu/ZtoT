@@ -1,0 +1,95 @@
+import math
+
+from fastapi.testclient import TestClient
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from app.main import app
+
+client = TestClient(app)
+URL = "/internal/v1/derivations"
+
+
+def post(latex: str, params: dict, temperature: float = 1.0, **extra) -> dict:
+    body = {
+        "partition_function": latex,
+        "temperature_variable": "beta",
+        "parameters": params,
+        "temperature": temperature,
+        **extra,
+    }
+    return client.post(URL, json=body)
+
+
+def test_two_level_matches_design_example() -> None:
+    r = post(r"1 + e^{-\beta \epsilon}", {"epsilon": 1.0})
+    assert r.status_code == 200
+    data = r.json()
+    th = data["thermodynamics"]
+    assert math.isclose(th["f"]["value"], -0.313262, abs_tol=1e-6)
+    assert math.isclose(th["u"]["value"], 0.268941, abs_tol=1e-6)
+    assert math.isclose(th["s"]["value"], 0.582203, abs_tol=1e-6)
+    assert math.isclose(th["cv"]["value"], 0.196612, abs_tol=1e-6)
+    assert data["recognition"]["type"] == "A"
+    assert data["temperature_range"] == {"min": 0.1, "max": 5.0, "points": 200}
+    assert len(data["curves"]["cv"]) == 200
+
+
+def test_product_structure_with_left_right() -> None:
+    r = post(r"\left(1 + e^{-\beta \epsilon}\right)^{N}", {"epsilon": 1.0, "N": 3})
+    assert r.status_code == 200
+    rec = r.json()["recognition"]
+    assert rec["type"] == "C"
+    assert rec["inferred"]["particle_count"] == 3
+    assert rec["inferred"]["single_particle"]["type"] == "A"
+
+
+def test_ideal_gas_is_product_of_quadratic() -> None:
+    latex = r"\frac{V^N}{N!} \left(\frac{2\pi m}{\beta h^2}\right)^{3N/2}"
+    r = post(latex, {"V": 1, "N": 2, "m": 1, "h": 1})
+    data = r.json()
+    assert math.isclose(data["thermodynamics"]["u"]["value"], 3.0)
+    single = data["recognition"]["inferred"]["single_particle"]
+    assert single == {"type": "B", "inferred": {"degrees_of_freedom": 3.0}}
+
+
+def test_harmonic_series_closed_form() -> None:
+    r = post(r"\sum_{n=0}^{\infty} e^{-\beta\hbar\omega(n+1/2)}", {"hbar": 1, "omega": 1})
+    assert r.status_code == 200
+    u = r.json()["thermodynamics"]["u"]["value"]
+    assert math.isclose(u, 0.5 / math.tanh(0.5), rel_tol=1e-9)
+
+
+def test_low_temperature_is_finite() -> None:
+    r = post(r"1 + e^{-\beta \epsilon}", {"epsilon": 1.0}, temperature=1e-3)
+    assert r.status_code == 200
+
+
+def test_errors() -> None:
+    assert post(r"1 + (", {}).json()["error"]["code"] == "latex-syntax-error"
+    assert post(r"\sin(\beta)", {}).json()["error"]["code"] == "unsupported-syntax"
+    err = post(r"1 + e^{-\beta x}", {}).json()["error"]
+    assert err["code"] == "undeclared-variable"
+    assert err["details"][0]["reason"] == "x"
+    err = post(r"1 + e^{-\beta x}", {"x": None}).json()["error"]
+    assert err["code"] == "missing-parameter-value"
+    assert post("1", {}, temperature=-1).json()["error"]["code"] == "domain-error"
+    r = post("1", {}, unknown=1)
+    assert r.status_code == 400 and r.json()["error"]["code"] == "invalid-request"
+
+
+@settings(max_examples=15, deadline=None)
+@given(
+    eps=st.floats(min_value=0.1, max_value=10),
+    t=st.floats(min_value=0.05, max_value=20),
+)
+def test_two_level_matches_closed_form(eps: float, t: float) -> None:
+    r = post(r"1 + e^{-\beta \epsilon}", {"epsilon": eps}, temperature=t)
+    th = r.json()["thermodynamics"]
+    x = eps / t
+    assert math.isclose(th["u"]["value"], eps / (math.exp(x) + 1), rel_tol=1e-6, abs_tol=1e-9)
+    cv = x * x / (4 * math.cosh(x / 2) ** 2)
+    assert math.isclose(th["cv"]["value"], cv, rel_tol=1e-6, abs_tol=1e-9)
+    # S = (U − F)/T
+    s = (th["u"]["value"] - th["f"]["value"]) / t
+    assert math.isclose(th["s"]["value"], s, rel_tol=1e-6, abs_tol=1e-9)
