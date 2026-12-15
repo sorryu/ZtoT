@@ -133,7 +133,9 @@ def parse(latex: str, temperature_variable: str, parameters: dict) -> dict:
         "temp_name": temp_name,
         "parameters": params_used,
         "parse": {
-            "expression_latex": sp.latex(expr),
+            # 정리 전 파싱 트리를 그린다. 정리한 식은 `\frac{…}{e^\beta}`를 `(…) e^{-\beta}`로
+            # 바꿔 입력한 분수 꼴이 사라지기 때문이다. 기호 해석(곱·지수 범위)은 그대로 드러난다.
+            "expression_latex": sp.latex(raw),
             "variables": {"temperature": temperature_variable, "parameters": params_used},
         },
     }
