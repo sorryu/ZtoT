@@ -215,16 +215,61 @@ async fn animations(compute: web::Data<Compute>, body: web::Bytes) -> HttpRespon
     let u = derived["thermodynamics"]["u"]["value"]
         .as_f64()
         .unwrap_or(0.0);
-    let mut warnings: Vec<Value> = derived["warnings"].as_array().cloned().unwrap_or_default();
+    let warnings: Vec<Value> = derived["warnings"].as_array().cloned().unwrap_or_default();
     let meta = json!({ "seed": seed, "app_version": APP_VERSION });
     let unavailable = |reason: &str, warnings: Vec<Value>| {
         HttpResponse::Ok().json(json!({
             "verification": null,
-            "animation": { "available": false, "reason": reason, "kind": null, "frames": [] },
+            "animation": { "available": false, "reason": reason, "kind": null, "layout": null, "frames": [] },
             "warnings": warnings,
             "meta": meta,
         }))
     };
+
+    // 계 추론(compute의 `model`)이 특정 계를 골랐으면 그 계로 시뮬레이션한다.
+    let inferred = &derived["model"];
+    let params = &inferred["parameters"];
+    let count = params["N"].as_u64();
+    let special: Option<Box<dyn FnOnce() -> sampler::Animation + Send>> = match inferred["id"]
+        .as_str()
+    {
+        Some("ising-1d") | Some("paramagnet")
+            if count.is_some_and(|n| n > sampler::MAX_PARTICLES) =>
+        {
+            return unavailable("입자 수가 한도(10,000)를 넘었습니다", warnings);
+        }
+        Some("ising-1d") => match (count, params["J"].as_f64()) {
+            (Some(n), Some(j)) => Some(Box::new(move || {
+                sampler::ising_ring(n as usize, j, temperature, u, frame_count, seed)
+            })),
+            _ => None,
+        },
+        Some("paramagnet") => match (
+            count,
+            params["levels"][0].as_f64(),
+            params["levels"][1].as_f64(),
+        ) {
+            (Some(n), Some(lo), Some(hi)) => Some(Box::new(move || {
+                sampler::independent_spins(lo, hi, n as usize, temperature, u, frame_count, seed)
+            })),
+            _ => None,
+        },
+        Some("energy-approx") => {
+            let cv = derived["thermodynamics"]["cv"]["value"]
+                .as_f64()
+                .unwrap_or(0.0);
+            Some(Box::new(move || {
+                sampler::energy_approx(u, cv, temperature, frame_count, seed)
+            }))
+        }
+        _ => None,
+    };
+    if let Some(job) = special {
+        let Ok(anim) = web::block(job).await else {
+            return internal();
+        };
+        return respond(anim, warnings, meta);
+    }
 
     let rec = &derived["recognition"];
     let (model, particles) = match rec["type"].as_str() {
@@ -258,10 +303,20 @@ async fn animations(compute: web::Data<Compute>, body: web::Bytes) -> HttpRespon
     let Ok(anim) = result else {
         return internal();
     };
+    respond(anim, warnings, meta)
+}
+
+fn respond(anim: sampler::Animation, mut warnings: Vec<Value>, meta: Value) -> HttpResponse {
     warnings.extend(anim.warnings);
     HttpResponse::Ok().json(json!({
         "verification": anim.verification,
-        "animation": { "available": true, "reason": null, "kind": anim.kind, "frames": anim.frames },
+        "animation": {
+            "available": true,
+            "reason": null,
+            "kind": anim.kind,
+            "layout": anim.layout,
+            "frames": anim.frames,
+        },
         "warnings": warnings,
         "meta": meta,
     }))

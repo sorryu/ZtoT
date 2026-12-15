@@ -61,11 +61,27 @@ export type Recognition =
     }
   | { type: 'none'; inferred: null; notice: null }
 
+/** Z와 맞는 계 하나(형태 목록 맞추기). 같은 Z를 갖는 다른 계도 있을 수 있다. */
+export interface InferredModel {
+  id:
+    | 'ising-1d'
+    | 'paramagnet'
+    | 'oscillators'
+    | 'ideal-gas'
+    | 'levels'
+    | 'quadratic'
+    | 'energy-approx'
+  label: string
+  description: string
+  parameters: Record<string, unknown>
+}
+
 export interface AnalysisResponse {
   parse: { expression_latex: string; variables: Variables }
   thermodynamics: Record<QuantityKey, ThermodynamicValue>
   curves: Record<QuantityKey | 'temperature', number[]>
   recognition: Recognition
+  model: InferredModel
   warnings: Warning[]
   meta: { temperature_range: TemperatureRange; app_version: string }
 }
@@ -75,6 +91,7 @@ export interface Frame {
   level_counts?: number[]
   mode_energies?: number[]
   particle_energies?: number[]
+  spins?: number[]
 }
 
 export interface AnimationResponse {
@@ -87,7 +104,8 @@ export interface AnimationResponse {
   animation: {
     available: boolean
     reason: string | null
-    kind: 'levels' | 'modes' | 'particles' | 'energy' | null
+    kind: 'levels' | 'modes' | 'particles' | 'energy' | 'spins' | null
+    layout?: 'ring' | 'grid' | null
     frames: Frame[]
   }
   warnings: Warning[]

@@ -6,8 +6,9 @@ import type { Frame, LevelEnergy } from '../types/api.ts'
 // - particles: 상자 속 입자가 에너지에 맞는 속력(∝ √E)으로 날아다니고 벽에서 튕긴다.
 // - modes: 이차 모드마다 진동자 하나. 진폭 ∝ √E.
 // - energy: 계 전체 에너지를 게이지로 보여 주고 U(평균) 위치를 표시한다.
+// - spins: ↑·↓ 스핀. ring은 이웃끼리 결합한 고리(어긋난 결합을 강조), grid는 독립 스핀.
 
-export type SimKind = 'levels' | 'modes' | 'particles' | 'energy'
+export type SimKind = 'levels' | 'modes' | 'particles' | 'energy' | 'spins'
 
 const MAX_LADDER = 10
 const MAX_DOTS = 100
@@ -20,6 +21,7 @@ interface Props {
   playing: boolean
   fps: number
   levels: LevelEnergy[] | null
+  layout?: 'ring' | 'grid' | null
 }
 
 interface Palette {
@@ -110,7 +112,15 @@ function fmt(x: number): string {
   return Math.abs(x) >= 1e4 || (x !== 0 && Math.abs(x) < 1e-3) ? x.toExponential(2) : x.toFixed(3)
 }
 
-export default function SimulationCanvas({ kind, frames, index, playing, fps, levels }: Props) {
+export default function SimulationCanvas({
+  kind,
+  frames,
+  index,
+  playing,
+  fps,
+  levels,
+  layout,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   // 그리기 루프가 최신 props를 읽도록 ref에 둔다.
   const live = useRef({ index, playing, fps })
@@ -159,6 +169,10 @@ export default function SimulationCanvas({ kind, frames, index, playing, fps, le
     const meanVal = allVals.reduce((a, b) => a + b, 0) / Math.max(1, allVals.length) || 1
     const maxVal = Math.max(...allVals, 1e-12)
 
+    // spins
+    let prevSpins: number[] = []
+    let nextSpins: number[] = []
+
     // particles: 위치·방향
     const nP = kind === 'particles' ? valuesOf(frames[0]).length : 0
     const pos = Array.from({ length: nP }, () => ({
@@ -190,6 +204,10 @@ export default function SimulationCanvas({ kind, frames, index, playing, fps, le
         const target = scaleCounts(ladderCounts(f.level_counts ?? []), MAX_DOTS)
         prevAssign = assign.length ? assign : initialAssign(target)
         assign = assign.length ? reassign(assign, target) : prevAssign.slice()
+      } else if (kind === 'spins') {
+        const spins = f.spins ?? []
+        prevSpins = nextSpins.length ? nextSpins : spins
+        nextSpins = spins
       } else if (kind === 'particles' || kind === 'modes') {
         prevVals = nextVals.length ? nextVals : valuesOf(f)
         nextVals = valuesOf(f)
@@ -223,6 +241,7 @@ export default function SimulationCanvas({ kind, frames, index, playing, fps, le
       if (kind === 'levels') drawLevels(k)
       else if (kind === 'particles') drawParticles(k, isPlaying ? dt : 0)
       else if (kind === 'modes') drawModes(k)
+      else if (kind === 'spins') drawSpins(k)
       else drawEnergy(k)
 
       raf = requestAnimationFrame(draw)
@@ -380,6 +399,84 @@ export default function SimulationCanvas({ kind, frames, index, playing, fps, le
       }
     }
 
+    /** 스핀 하나: 뒤집힐 때 화살표가 세로로 접혔다 펴진다. */
+    const arrow = (x: number, y: number, len: number, dir: number, color: string) => {
+      const h = (len / 2) * dir
+      ctx.strokeStyle = color
+      ctx.fillStyle = color
+      ctx.lineWidth = Math.max(1.5, len / 10)
+      ctx.beginPath()
+      ctx.moveTo(x, y + h)
+      ctx.lineTo(x, y - h)
+      ctx.stroke()
+      const head = Math.min(len * 0.3, 7) * Math.sign(dir || 1) * Math.min(1, Math.abs(dir) * 2)
+      ctx.beginPath()
+      ctx.moveTo(x, y - h - head * 0.2)
+      ctx.lineTo(x - Math.abs(head) * 0.7, y - h + head)
+      ctx.lineTo(x + Math.abs(head) * 0.7, y - h + head)
+      ctx.closePath()
+      ctx.fill()
+    }
+
+    const spinColor = (dir: number) => (dir >= 0 ? heat(0.05) : heat(0.95))
+
+    const drawSpins = (k: number) => {
+      const n = nextSpins.length
+      if (n === 0) return
+      const dirOf = (i: number) => {
+        const a = prevSpins[i] ?? nextSpins[i]
+        const b = nextSpins[i]
+        return a === b ? b : a * Math.cos(Math.PI * k)
+      }
+      ctx.textAlign = 'left'
+      ctx.fillStyle = palette.muted
+      if (layout === 'ring') {
+        const cx = width / 2
+        const cy = HEIGHT / 2 + 8
+        const r = Math.min(width / 2 - 40, HEIGHT / 2 - 34)
+        const pt = (i: number) => {
+          const th = (2 * Math.PI * i) / n - Math.PI / 2
+          return [cx + r * Math.cos(th), cy + r * Math.sin(th)] as const
+        }
+        // 결합: 이웃 스핀의 곱이 음수면(어긋남) 굵고 붉게
+        for (let i = 0; i < n; i++) {
+          const jx = (i + 1) % n
+          if (n < 3 && i === n - 1) break
+          const [x0, y0] = pt(i)
+          const [x1, y1] = pt(jx)
+          const broken = dirOf(i) * dirOf(jx) < 0
+          ctx.strokeStyle = broken ? '#e0533d' : palette.border
+          ctx.lineWidth = broken ? 3 : 1.5
+          ctx.beginPath()
+          ctx.moveTo(x0, y0)
+          ctx.lineTo(x1, y1)
+          ctx.stroke()
+        }
+        const len = Math.max(8, Math.min(28, ((2 * Math.PI * r) / n) * 0.9))
+        for (let i = 0; i < n; i++) {
+          const [x, y] = pt(i)
+          const d = dirOf(i)
+          arrow(x, y, len, d, spinColor(d))
+        }
+        ctx.fillStyle = palette.muted
+        ctx.fillText('고리 모양 스핀 사슬 — 붉은 선: 이웃과 어긋난 결합(도메인 벽)', 8, 10)
+      } else {
+        const cols = Math.ceil(Math.sqrt(n * (width / (HEIGHT - 30))))
+        const rows = Math.ceil(n / cols)
+        const cw = (width - 20) / cols
+        const ch = (HEIGHT - 30) / rows
+        const len = Math.max(8, Math.min(30, Math.min(cw, ch) * 0.75))
+        for (let i = 0; i < n; i++) {
+          const x = 10 + cw * ((i % cols) + 0.5)
+          const y = 24 + ch * (Math.floor(i / cols) + 0.5)
+          const d = dirOf(i)
+          arrow(x, y, len, d, spinColor(d))
+        }
+        ctx.fillStyle = palette.muted
+        ctx.fillText('서로 독립인 스핀 — 파랑 ↑(낮은 에너지), 빨강 ↓(높은 에너지)', 8, 10)
+      }
+    }
+
     const drawEnergy = (k: number) => {
       const e = prevE + (nextE - prevE) * k
       const left = 40
@@ -415,7 +512,7 @@ export default function SimulationCanvas({ kind, frames, index, playing, fps, le
       ro.disconnect()
       mq.removeEventListener('change', onScheme)
     }
-  }, [kind, frames, levels])
+  }, [kind, frames, levels, layout])
 
   return (
     <canvas
