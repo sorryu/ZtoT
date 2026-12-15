@@ -78,6 +78,16 @@ export default function AnimationView({
           series: [{ type: 'bar', data: es }],
         }
       }
+      case 'spins': {
+        const spins = frame.spins ?? []
+        const up = spins.filter((x) => x > 0).length
+        return {
+          ...base,
+          xAxis: { type: 'category', data: ['↑', '↓'], name: '스핀' },
+          yAxis: { type: 'value', name: '개수', minInterval: 1, max: spins.length },
+          series: [{ type: 'bar', data: [up, spins.length - up] }],
+        }
+      }
       case 'energy': {
         const seen = frames.slice(0, index + 1).map((f) => f.energy)
         const all = frames.map((f) => f.energy)
@@ -113,6 +123,7 @@ export default function AnimationView({
       {animation.kind && (
         <SimulationCanvas
           kind={animation.kind}
+          layout={animation.layout ?? null}
           frames={frames}
           index={index}
           playing={playing}
@@ -151,6 +162,11 @@ export default function AnimationView({
         </label>
         <span>이 표본의 총 에너지: {fmt(frame.energy)}</span>
       </div>
+      {!verification && animation.kind === 'energy' && (
+        <p className="notice">
+          정규분포 근사(평균 U, 분산 T²Cv)라서 평균 에너지 vs U 검증은 하지 않습니다.
+        </p>
+      )}
       {verification && (
         <p className={verification.passed ? 'verify ok' : 'verify fail'}>
           검증 {verification.passed ? '통과' : '실패'}: 표본 10,000개의 평균 에너지{' '}

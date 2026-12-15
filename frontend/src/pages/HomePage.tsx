@@ -396,6 +396,14 @@ export default function HomePage() {
           <p>
             인식한 유형: <strong>{describe(analysis.recognition)}</strong>
           </p>
+          {analysis.model && (
+            <div className="model">
+              <p>
+                추론한 계: <strong>{analysis.model.label}</strong>
+              </p>
+              <p className="muted">{analysis.model.description}</p>
+            </div>
+          )}
           {animationError && <ErrorBox error={animationError} />}
           {animation && (
             <AnimationView key={animationKey} data={animation} recognition={analysis.recognition} />

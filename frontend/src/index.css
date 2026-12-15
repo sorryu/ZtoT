@@ -188,3 +188,12 @@ h3.sub {
   font-weight: 600;
   color: var(--muted);
 }
+
+.model p {
+  margin: 4px 0;
+}
+
+.model .muted {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
