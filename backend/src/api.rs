@@ -1,0 +1,296 @@
+//! 공개 분석 API(`/api/v1/...`). 크기 검사 뒤 Python compute 모듈(`/internal/v1/...`)을 부른다.
+//! 오류는 바로 돌려줄 `HttpResponse`로 다루므로 큰 `Err` 변형을 허용한다.
+#![allow(clippy::result_large_err)]
+
+use std::time::Duration;
+
+use actix_web::{HttpResponse, http::StatusCode, post, web};
+use serde_json::{Map, Value, json};
+
+use crate::sampler::{self, Level, Single};
+
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+const MAX_BODY_BYTES: usize = 16 * 1024;
+const MAX_LATEX_CHARS: usize = 500;
+const TIME_LIMIT: Duration = Duration::from_secs(5);
+const DEFAULT_COMPUTE_URL: &str = "http://127.0.0.1:8001";
+
+/// compute 모듈 클라이언트. 앱 상태(`web::Data`)로 등록한다.
+#[derive(Clone)]
+pub struct Compute {
+    base: String,
+    http: reqwest::Client,
+}
+
+impl Compute {
+    pub fn from_env() -> Self {
+        let base = std::env::var("COMPUTE_URL")
+            .ok()
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| DEFAULT_COMPUTE_URL.to_string());
+        Self::new(base)
+    }
+
+    pub fn new(base: String) -> Self {
+        let http = reqwest::Client::builder()
+            .timeout(TIME_LIMIT)
+            .build()
+            .expect("reqwest client");
+        Self {
+            base: base.trim_end_matches('/').to_string(),
+            http,
+        }
+    }
+
+    async fn call(&self, path: &str, body: &Value) -> Result<Value, HttpResponse> {
+        let resp = self
+            .http
+            .post(format!("{}{path}", self.base))
+            .json(body)
+            .send()
+            .await
+            .map_err(|e| {
+                if e.is_timeout() {
+                    error(
+                        StatusCode::BAD_REQUEST,
+                        "time-limit-exceeded",
+                        "계산 시간 한도(5초)를 넘었습니다.",
+                    )
+                } else {
+                    error(
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        "compute-unavailable",
+                        "계산 모듈에 연결할 수 없습니다.",
+                    )
+                }
+            })?;
+        let status = resp.status();
+        let value: Value = resp.json().await.map_err(|e| {
+            if e.is_timeout() {
+                error(
+                    StatusCode::BAD_REQUEST,
+                    "time-limit-exceeded",
+                    "계산 시간 한도(5초)를 넘었습니다.",
+                )
+            } else {
+                internal()
+            }
+        })?;
+        if status.is_success() {
+            Ok(value)
+        } else if status.is_client_error() {
+            Err(HttpResponse::build(StatusCode::from_u16(status.as_u16()).unwrap()).json(value))
+        } else {
+            Err(internal())
+        }
+    }
+}
+
+fn error(status: StatusCode, code: &str, message: &str) -> HttpResponse {
+    HttpResponse::build(status).json(json!({ "error": { "code": code, "message": message } }))
+}
+
+fn internal() -> HttpResponse {
+    error(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "internal-error",
+        "서버 내부 오류가 발생했습니다.",
+    )
+}
+
+fn invalid(reason: &str) -> HttpResponse {
+    HttpResponse::BadRequest().json(json!({
+        "error": {
+            "code": "invalid-request",
+            "message": "요청 형식이 올바르지 않습니다.",
+            "details": [{ "position": null, "reason": reason }],
+        }
+    }))
+}
+
+/// 6.1 검사 순서의 1~3번: 본문 크기, JSON 객체, 식 길이.
+fn read_body(bytes: &[u8]) -> Result<Map<String, Value>, HttpResponse> {
+    if bytes.len() > MAX_BODY_BYTES {
+        return Err(error(
+            StatusCode::BAD_REQUEST,
+            "input-too-large",
+            "요청 본문이 16 KiB를 넘습니다.",
+        ));
+    }
+    let value: Value =
+        serde_json::from_slice(bytes).map_err(|_| invalid("body: JSON이 아닙니다"))?;
+    let Value::Object(map) = value else {
+        return Err(invalid("body: JSON 객체가 아닙니다"));
+    };
+    match map.get("partition_function") {
+        Some(Value::String(s)) if s.chars().count() > MAX_LATEX_CHARS => Err(error(
+            StatusCode::BAD_REQUEST,
+            "input-too-large",
+            "식이 500자를 넘습니다.",
+        )),
+        Some(Value::String(s)) if s.is_empty() => Err(invalid("partition_function: 비어 있습니다")),
+        _ => Ok(map),
+    }
+}
+
+#[post("/api/v1/partition-functions/parse")]
+async fn parse(compute: web::Data<Compute>, body: web::Bytes) -> HttpResponse {
+    let map = match read_body(&body) {
+        Ok(m) => m,
+        Err(r) => return r,
+    };
+    match compute
+        .call(
+            "/internal/v1/partition-functions/parse",
+            &Value::Object(map),
+        )
+        .await
+    {
+        Ok(v) => HttpResponse::Ok().json(v),
+        Err(r) => r,
+    }
+}
+
+#[post("/api/v1/analyses")]
+async fn analyses(compute: web::Data<Compute>, body: web::Bytes) -> HttpResponse {
+    let mut map = match read_body(&body) {
+        Ok(m) => m,
+        Err(r) => return r,
+    };
+    map.entry("temperature_range").or_insert(Value::Null);
+    let mut out = match compute
+        .call("/internal/v1/derivations", &Value::Object(map))
+        .await
+    {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    let Some(obj) = out.as_object_mut() else {
+        return internal();
+    };
+    let range = obj.remove("temperature_range").unwrap_or(Value::Null);
+    obj.insert(
+        "meta".into(),
+        json!({ "temperature_range": range, "app_version": APP_VERSION }),
+    );
+    HttpResponse::Ok().json(out)
+}
+
+#[post("/api/v1/animations")]
+async fn animations(compute: web::Data<Compute>, body: web::Bytes) -> HttpResponse {
+    let mut map = match read_body(&body) {
+        Ok(m) => m,
+        Err(r) => return r,
+    };
+    let frame_count = match map.remove("frame_count") {
+        None => 200,
+        Some(v) => match v.as_u64() {
+            Some(n @ 1..=200) => n as usize,
+            _ => return invalid("frame_count: 1 이상 200 이하의 정수여야 합니다"),
+        },
+    };
+    let seed = match map.remove("seed") {
+        None => 42,
+        Some(v) => match v.as_u64() {
+            Some(s) if s < (1u64 << 53) => s,
+            _ => return invalid("seed: 0 이상 2^53 − 1 이하의 정수여야 합니다"),
+        },
+    };
+    if map.contains_key("temperature_range") {
+        return invalid("temperature_range: 정의되지 않은 필드입니다");
+    }
+    let temperature = map
+        .get("temperature")
+        .and_then(Value::as_f64)
+        .unwrap_or(1.0);
+    map.insert("temperature_range".into(), Value::Null);
+    let derived = match compute
+        .call("/internal/v1/derivations", &Value::Object(map))
+        .await
+    {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+
+    let u = derived["thermodynamics"]["u"]["value"]
+        .as_f64()
+        .unwrap_or(0.0);
+    let mut warnings: Vec<Value> = derived["warnings"].as_array().cloned().unwrap_or_default();
+    let meta = json!({ "seed": seed, "app_version": APP_VERSION });
+    let unavailable = |reason: &str, warnings: Vec<Value>| {
+        HttpResponse::Ok().json(json!({
+            "verification": null,
+            "animation": { "available": false, "reason": reason, "kind": null, "frames": [] },
+            "warnings": warnings,
+            "meta": meta,
+        }))
+    };
+
+    let rec = &derived["recognition"];
+    let (model, particles) = match rec["type"].as_str() {
+        Some("A") | Some("B") => match single_model(rec) {
+            Some(m) => (m, None),
+            None => {
+                return unavailable("대표 시스템을 추론할 수 없는 분배함수입니다", warnings);
+            }
+        },
+        Some("C") => {
+            let count = rec["inferred"]["particle_count"].as_u64().unwrap_or(0);
+            if count > sampler::MAX_PARTICLES {
+                return unavailable("입자 수가 한도(10,000)를 넘었습니다", warnings);
+            }
+            match single_model(&rec["inferred"]["single_particle"]) {
+                Some(m) => (m, Some(count)),
+                None => {
+                    return unavailable(
+                        "곱 구조는 인식했으나 단일 입자 모델을 추론할 수 없습니다",
+                        warnings,
+                    );
+                }
+            }
+        }
+        _ => return unavailable("대표 시스템을 추론할 수 없는 분배함수입니다", warnings),
+    };
+
+    let result =
+        web::block(move || sampler::run(&model, particles, temperature, u, frame_count, seed))
+            .await;
+    let Ok(anim) = result else {
+        return internal();
+    };
+    warnings.extend(anim.warnings);
+    HttpResponse::Ok().json(json!({
+        "verification": anim.verification,
+        "animation": { "available": true, "reason": null, "kind": anim.kind, "frames": anim.frames },
+        "warnings": warnings,
+        "meta": meta,
+    }))
+}
+
+/// `{type, inferred}`에서 단일 모델을 읽는다.
+fn single_model(rec: &Value) -> Option<Single> {
+    match rec["type"].as_str()? {
+        "A" => {
+            let levels = rec["inferred"]["levels"]
+                .as_array()?
+                .iter()
+                .map(|l| {
+                    Some(Level {
+                        energy: l["energy"].as_f64()?,
+                        degeneracy: l["degeneracy"].as_f64()?,
+                    })
+                })
+                .collect::<Option<Vec<_>>>()?;
+            (!levels.is_empty()).then_some(Single::Levels(levels))
+        }
+        "B" => {
+            let f = rec["inferred"]["degrees_of_freedom"].as_f64()?;
+            (f > 0.0).then_some(Single::Quadratic(f))
+        }
+        _ => None,
+    }
+}
+
+pub fn configure(cfg: &mut web::ServiceConfig) {
+    cfg.service(parse).service(analyses).service(animations);
+}
