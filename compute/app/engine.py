@@ -51,6 +51,14 @@ def _postprocess(expr: sp.Expr, declared: set[str]) -> sp.Expr:
     """기호 `e`를 자연상수로 바꾸고,
     선언한 파라미터가 함수 호출로 읽힌 것(`\\omega(n+1/2)`)을 곱으로 바꾼다."""
     expr = expr.subs({sp.Symbol("e"): sp.E, sp.Symbol("pi"): sp.pi})
+    # 파서는 `E_0`를 `E_{0}`로 읽는다. 파라미터 이름 규칙에 맞게 중괄호를 걷어낸다.
+    renamed = {
+        s: sp.Symbol(re.sub(r"_\{([A-Za-z0-9]+)\}$", r"_\1", s.name))
+        for s in expr.free_symbols
+        if re.search(r"_\{[A-Za-z0-9]+\}$", s.name)
+    }
+    if renamed:
+        expr = expr.xreplace(renamed)
     replacements = {}
     for f in expr.atoms(AppliedUndef):
         name = f.func.__name__
@@ -106,12 +114,13 @@ def parse(latex: str, temperature_variable: str, parameters: dict) -> dict:
             [{"position": _error_position(str(exc)), "reason": "문법 오류"}],
         ) from exc
 
-    expr = _postprocess(raw, set(parameters))
+    temp_name = "T" if temperature_variable == "T" else "beta"
+    # 온도 변수도 `\beta(E_0+E_1)`처럼 괄호가 붙으면 함수 호출로 읽히므로 곱으로 바꾼다.
+    expr = _postprocess(raw, set(parameters) | {temp_name})
     _check_whitelist(expr)
     if sum(1 for _ in sp.preorder_traversal(expr)) > MAX_NODES:
         raise ApiError("input-too-large", "식이 너무 큽니다(식 트리 노드 200개 초과).")
 
-    temp_name = "T" if temperature_variable == "T" else "beta"
     bound = _bound_symbols(expr)
     names: list[str] = []
     for node in sp.preorder_traversal(expr):
