@@ -1,0 +1,31 @@
+# main에 push되면 서버(Rust + Python)를 Fly.io에 배포한다.
+# 저장소 secret FLY_API_TOKEN이 없으면 배포 단계를 건너뛴다(`fly tokens create deploy`로 발급).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  fly:
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 토큰 확인
+        id: token
+        run: |
+          if [ -n "$FLY_API_TOKEN" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "FLY_API_TOKEN이 없어 배포를 건너뜁니다."; fi
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+        if: steps.token.outputs.ok == 'true'
+      - run: flyctl deploy --remote-only
+        if: steps.token.outputs.ok == 'true'
