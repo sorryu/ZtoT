@@ -12,7 +12,7 @@ use crate::sampler::{self, Level, Single};
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAX_BODY_BYTES: usize = 16 * 1024;
 const MAX_LATEX_CHARS: usize = 500;
-const TIME_LIMIT: Duration = Duration::from_secs(5);
+const TIME_LIMIT: Duration = Duration::from_secs(10);
 const DEFAULT_COMPUTE_URL: &str = "http://127.0.0.1:8001";
 
 /// compute 모듈 클라이언트. 앱 상태(`web::Data`)로 등록한다.
@@ -54,7 +54,7 @@ impl Compute {
                     error(
                         StatusCode::BAD_REQUEST,
                         "time-limit-exceeded",
-                        "계산 시간 한도(5초)를 넘었습니다.",
+                        "계산 시간 한도(10초)를 넘었습니다.",
                     )
                 } else {
                     error(
@@ -70,7 +70,7 @@ impl Compute {
                 error(
                     StatusCode::BAD_REQUEST,
                     "time-limit-exceeded",
-                    "계산 시간 한도(5초)를 넘었습니다.",
+                    "계산 시간 한도(10초)를 넘었습니다.",
                 )
             } else {
                 internal()
