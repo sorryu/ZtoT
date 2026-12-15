@@ -67,6 +67,14 @@ def test_harmonic_series_closed_form() -> None:
     assert math.isclose(u, 0.5 / math.tanh(0.5), rel_tol=1e-9)
 
 
+def test_temperature_variable_call_is_product() -> None:
+    # `\beta(E_0+E_1)`을 함수 호출이 아닌 곱으로 읽는다.
+    r = post(r"1 + e^{-\beta(E_0+E_1)}", {"E_0": 0.5, "E_1": 0.5})
+    assert r.status_code == 200
+    u = r.json()["thermodynamics"]["u"]["value"]
+    assert math.isclose(u, 1 / (math.e + 1), rel_tol=1e-9)
+
+
 def test_low_temperature_is_finite() -> None:
     r = post(r"1 + e^{-\beta \epsilon}", {"epsilon": 1.0}, temperature=1e-3)
     assert r.status_code == 200
