@@ -48,46 +48,83 @@ mpmath.mp.dps = 30
 # ---------------------------------------------------------------- 해석
 
 
+def _normal_name(name: str) -> str:
+    """파서는 `E_0`를 `E_{0}`로 읽는다. 파라미터 이름 규칙에 맞게 중괄호를 걷어낸다."""
+    return re.sub(r"_\{([A-Za-z0-9]+)\}$", r"_\1", name)
+
+
+def _call_as_product(f: sp.Basic, declared: set[str]) -> str | None:
+    """함수 호출로 읽힌 `x(…)`를 곱 `x·(…)`로 볼 때의 기호 이름. 아니면 None.
+
+    선언한 기호이거나, 괄호 안이 기호 하나가 아닌 식(`L_z(\\frac{m}{2})`)이면 곱으로 본다.
+    선언하지 않은 이름은 이후 미선언 기호로 보고되어 파라미터로 추가된다.
+    `g(E)`처럼 기호 하나를 받는 미선언 함수는 곱으로 보지 않는다."""
+    if len(f.args) != 1:
+        return None
+    name = _normal_name(f.func.__name__)
+    if name in declared or not f.args[0].is_Symbol:
+        return name
+    return None
+
+
 def _postprocess(expr: sp.Expr, declared: set[str]) -> sp.Expr:
-    """기호 `e`를 자연상수로 바꾸고,
-    선언한 파라미터가 함수 호출로 읽힌 것(`\\omega(n+1/2)`)을 곱으로 바꾼다."""
+    """기호 `e`를 자연상수로 바꾸고, 함수 호출로 읽힌 기호(`\\omega(n+1/2)`)를 곱으로 바꾼다."""
     expr = expr.subs({sp.Symbol("e"): sp.E, sp.Symbol("pi"): sp.pi})
-    # 파서는 `E_0`를 `E_{0}`로 읽는다. 파라미터 이름 규칙에 맞게 중괄호를 걷어낸다.
     renamed = {
-        s: sp.Symbol(re.sub(r"_\{([A-Za-z0-9]+)\}$", r"_\1", s.name))
+        s: sp.Symbol(_normal_name(s.name))
         for s in expr.free_symbols
-        if re.search(r"_\{[A-Za-z0-9]+\}$", s.name)
+        if _normal_name(s.name) != s.name
     }
     if renamed:
         expr = expr.xreplace(renamed)
-    replacements = {}
+    expr = _calls_to_products(expr, declared, evaluate=True)
     for f in expr.atoms(AppliedUndef):
         name = f.func.__name__
-        if name in declared and len(f.args) == 1:
-            replacements[f] = sp.Symbol(name) * f.args[0]
-        else:
-            raise ApiError(
-                "unsupported-syntax",
-                "허용하지 않는 함수가 있습니다. 상태밀도 같은 함수는 `g(E)` 대신 "
-                "`E^{1/2}`처럼 식으로 써 주세요.",
-                [{"position": None, "reason": f"함수 {name}"}],
-            )
-    if replacements:
-        expr = expr.xreplace(replacements)
+        raise ApiError(
+            "unsupported-syntax",
+            "허용하지 않는 함수가 있습니다. 상태밀도 같은 함수는 `g(E)` 대신 "
+            "`E^{1/2}`처럼 식으로 써 주세요.",
+            [{"position": None, "reason": f"함수 {name}"}],
+        )
     return expr
 
 
-def _preview_tree(node: sp.Basic, declared: set[str]) -> sp.Basic:
-    """미리보기용으로 정리 전 파싱 트리를 다듬는다. 파서는 `a+b+c`를 `c+(b+(a))`처럼
-    겹쳐 읽고 `1/2`를 `1·2⁻¹`로 읽으므로, 같은 연산을 펼치고 숫자끼리의 곱만 계산한다.
-    선언한 기호의 함수 호출(`\\beta(…)`)은 곱으로 바꾼다. 나머지 구조(분수 꼴)는 그대로 둔다."""
+def _calls_to_products(node: sp.Basic, declared: set[str], evaluate: bool) -> sp.Basic:
+    """곱으로 볼 함수 호출 `x(a)`를 `x·a`로 바꾼다. 파서는 `x(a)^k`를 `(x(a))^k`로 읽으므로
+    지수는 괄호 안에만 붙여 `x·a^k`로 만든다."""
     if not node.args:
         return node
-    if isinstance(node, AppliedUndef) and node.func.__name__ in declared and len(node.args) == 1:
-        return sp.Mul(
-            sp.Symbol(node.func.__name__), _preview_tree(node.args[0], declared), evaluate=False
-        )
-    args = [_preview_tree(a, declared) for a in node.args]
+    if isinstance(node, sp.Pow) and isinstance(node.base, AppliedUndef):
+        name = _call_as_product(node.base, declared)
+        if name:
+            inner = _calls_to_products(node.base.args[0], declared, evaluate)
+            power = sp.Pow(
+                inner, _calls_to_products(node.exp, declared, evaluate), evaluate=evaluate
+            )
+            return sp.Mul(sp.Symbol(name), power, evaluate=evaluate)
+    if isinstance(node, AppliedUndef) and (name := _call_as_product(node, declared)):
+        inner = _calls_to_products(node.args[0], declared, evaluate)
+        return sp.Mul(sp.Symbol(name), inner, evaluate=evaluate)
+    args = [_calls_to_products(a, declared, evaluate) for a in node.args]
+    if evaluate:
+        return node.func(*args)
+    if isinstance(node, (sp.Add, sp.Mul, sp.Pow)):
+        return node.func(*args, evaluate=False)
+    return node.func(*args)
+
+
+def _preview_tree(node: sp.Basic, declared: set[str]) -> sp.Basic:
+    """미리보기용으로 정리 전 파싱 트리를 다듬는다. 곱으로 읽을 함수 호출(`\\beta(…)`)은
+    곱으로 바꾸고, 겹친 덧셈·곱셈을 펼친다. 나머지 구조(분수 꼴)는 그대로 둔다."""
+    return _flatten(_calls_to_products(node, declared, evaluate=False))
+
+
+def _flatten(node: sp.Basic) -> sp.Basic:
+    """파서는 `a+b+c`를 `c+(b+(a))`처럼 겹쳐 읽고 `1/2`를 `1·2⁻¹`로 읽으므로,
+    같은 연산을 펼치고 숫자끼리의 곱만 계산한다."""
+    if not node.args:
+        return node
+    args = [_flatten(a) for a in node.args]
     if isinstance(node, (sp.Add, sp.Mul)):
         flat: list[sp.Basic] = []
         for a in args:
