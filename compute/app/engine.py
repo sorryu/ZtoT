@@ -75,6 +75,29 @@ def _postprocess(expr: sp.Expr, declared: set[str]) -> sp.Expr:
     return expr
 
 
+def _preview_tree(node: sp.Basic, declared: set[str]) -> sp.Basic:
+    """미리보기용으로 정리 전 파싱 트리를 다듬는다. 파서는 `a+b+c`를 `c+(b+(a))`처럼
+    겹쳐 읽고 `1/2`를 `1·2⁻¹`로 읽으므로, 같은 연산을 펼치고 숫자끼리의 곱만 계산한다.
+    선언한 기호의 함수 호출(`\\beta(…)`)은 곱으로 바꾼다. 나머지 구조(분수 꼴)는 그대로 둔다."""
+    if not node.args:
+        return node
+    if isinstance(node, AppliedUndef) and node.func.__name__ in declared and len(node.args) == 1:
+        return sp.Mul(
+            sp.Symbol(node.func.__name__), _preview_tree(node.args[0], declared), evaluate=False
+        )
+    args = [_preview_tree(a, declared) for a in node.args]
+    if isinstance(node, (sp.Add, sp.Mul)):
+        flat: list[sp.Basic] = []
+        for a in args:
+            flat.extend(a.args if type(a) is type(node) else [a])
+        if isinstance(node, sp.Mul) and all(a.is_number for a in flat):
+            return sp.Mul(*flat)
+        return node.func(*flat, evaluate=False)
+    if isinstance(node, sp.Pow):
+        return sp.Pow(*args, evaluate=False)
+    return node.func(*args)
+
+
 def _check_whitelist(expr: sp.Expr) -> None:
     for node in sp.preorder_traversal(expr):
         if not isinstance(node, ALLOWED_NODES):
@@ -144,7 +167,7 @@ def parse(latex: str, temperature_variable: str, parameters: dict) -> dict:
         "parse": {
             # 정리 전 파싱 트리를 그린다. 정리한 식은 `\frac{…}{e^\beta}`를 `(…) e^{-\beta}`로
             # 바꿔 입력한 분수 꼴이 사라지기 때문이다. 기호 해석(곱·지수 범위)은 그대로 드러난다.
-            "expression_latex": sp.latex(raw),
+            "expression_latex": sp.latex(_preview_tree(raw, set(parameters) | {temp_name})),
             "variables": {"temperature": temperature_variable, "parameters": params_used},
         },
     }
