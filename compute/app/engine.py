@@ -37,6 +37,7 @@ ALLOWED_NODES = (
     sp.NumberSymbol,
     sp.Sum,
     sp.Product,
+    sp.Integral,
     sp.Tuple,
     sp.core.numbers.ImaginaryUnit,
 ) + ALLOWED_FUNCS
@@ -67,7 +68,8 @@ def _postprocess(expr: sp.Expr, declared: set[str]) -> sp.Expr:
         else:
             raise ApiError(
                 "unsupported-syntax",
-                "허용하지 않는 함수가 있습니다.",
+                "허용하지 않는 함수가 있습니다. 상태밀도 같은 함수는 `g(E)` 대신 "
+                "`E^{1/2}`처럼 식으로 써 주세요.",
                 [{"position": None, "reason": f"함수 {name}"}],
             )
     if replacements:
@@ -111,7 +113,7 @@ def _check_whitelist(expr: sp.Expr) -> None:
 def _bound_symbols(expr: sp.Expr) -> set[sp.Symbol]:
     bound: set[sp.Symbol] = set()
     for node in sp.preorder_traversal(expr):
-        if isinstance(node, (sp.Sum, sp.Product)):
+        if isinstance(node, (sp.Sum, sp.Product, sp.Integral)):
             bound |= {lim[0] for lim in node.limits}
     return bound
 
@@ -231,6 +233,26 @@ def _geometric(body: sp.Expr, n: sp.Symbol, lo: sp.Expr) -> sp.Expr | None:
     return const * sp.exp(intercept + slope * lo) / (1 - sp.exp(slope))
 
 
+def _close_integrals(expr: sp.Expr) -> sp.Expr:
+    """적분을 닫힌 형태로 푼다(β > 0 가정, 수렴 조건은 따지지 않는다)."""
+    integrals = [n for n in sp.preorder_traversal(expr) if isinstance(n, sp.Integral)]
+    if not integrals:
+        return expr
+    replacements = {}
+    for node in integrals:
+        try:
+            closed = sp.integrate(node.function, *node.limits, conds="none")
+        except Exception as exc:
+            raise ApiError("unsupported-derivation", "이 적분을 풀 수 없습니다.") from exc
+        if closed.has(sp.Integral) or closed.has(sp.oo, sp.zoo, sp.nan):
+            raise ApiError(
+                "unsupported-derivation",
+                "이 적분은 닫힌 형태로 풀 수 없거나 수렴하지 않습니다.",
+            )
+        replacements[node] = closed
+    return expr.xreplace(replacements)
+
+
 # ---------------------------------------------------------------- 열역학량
 
 
@@ -284,7 +306,7 @@ def derive(
     if not (math.isfinite(temperature) and temperature > 0):
         raise ApiError("domain-error", "온도는 0보다 커야 합니다.")
 
-    z = _to_beta(parsed["expr"], parsed["temp_name"])
+    z = _close_integrals(_to_beta(parsed["expr"], parsed["temp_name"]))
     z_closed = _close_sums(z)
     ln_z = sp.expand_log(sp.log(z_closed), force=True)
 
