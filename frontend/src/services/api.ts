@@ -3,6 +3,7 @@ import type {
   AnalysisResponse,
   AnimationResponse,
   ApiErrorBody,
+  InferResponse,
   Parameters,
   ParseResponse,
   TemperatureVariable,
@@ -49,6 +50,10 @@ export function parse(
     { partition_function, temperature_variable, parameters },
     signal,
   )
+}
+
+export function infer(description: string, signal?: AbortSignal) {
+  return post<InferResponse>('/partition-functions/infer', { description }, signal)
 }
 
 export function analyze(req: AnalysisRequest, signal?: AbortSignal) {

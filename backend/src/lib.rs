@@ -3,6 +3,7 @@ use actix_web::{HttpResponse, Responder, get, web};
 pub mod api;
 pub mod auth;
 pub mod db;
+pub mod llm;
 pub mod sampler;
 
 #[get("/health")]
@@ -15,5 +16,6 @@ async fn health() -> impl Responder {
 pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.service(health)
         .service(auth::me)
-        .configure(api::configure);
+        .configure(api::configure)
+        .configure(llm::configure);
 }
