@@ -1,0 +1,24 @@
+# Fly.io 서버 배포 설정. `fly deploy`(레포 루트)로 Dockerfile을 빌드해 올린다.
+app = "ztot"
+primary_region = "nrt"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  memory = "1gb"
+  cpus = 1
