@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { AnimationResponse, LevelEnergy, Recognition } from '../types/api.ts'
 import EChart from './EChart.tsx'
+import SimulationCanvas from './SimulationCanvas.tsx'
 
 const MAX_LADDER = 10
 
@@ -109,7 +110,18 @@ export default function AnimationView({
   return (
     <div>
       {recognition.notice && <p className="notice">{recognition.notice}</p>}
-      <EChart option={option} height={260} />
+      {animation.kind && (
+        <SimulationCanvas
+          kind={animation.kind}
+          frames={frames}
+          index={index}
+          playing={playing}
+          fps={fps}
+          levels={levels}
+        />
+      )}
+      <h3 className="sub">이 표본의 분포</h3>
+      <EChart option={option} height={220} />
       <div className="controls">
         <button type="button" onClick={() => setPlaying((p) => !p)}>
           {playing ? '일시정지' : '재생'}
