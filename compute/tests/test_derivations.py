@@ -52,6 +52,19 @@ def test_preview_flattens_sums() -> None:
     assert r"\left(n + \frac{1}{2}\right)" in r.json()["parse"]["expression_latex"]
 
 
+def test_subscript_call_is_product() -> None:
+    # `L_z(…)^{3/2}`는 함수 호출의 거듭제곱으로 읽히지만 `L_z·(…)^{3/2}`로 계산한다.
+    latex = r"L_xL_yL_z\left(\frac{m T}{2\pi\hbar^2}\right)^{3/2}"
+    body = {"partition_function": latex, "temperature_variable": "T", "temperature": 1.0}
+    r = client.post(URL, json={**body, "parameters": {}})
+    names = {d["reason"] for d in r.json()["error"]["details"]}
+    assert names == {"L_x", "L_y", "L_z", "m", "hbar"}
+    params = {"L_x": 1, "L_y": 1, "L_z": 1, "m": 1, "hbar": 1}
+    r = client.post(URL, json={**body, "parameters": params})
+    assert r.status_code == 200
+    assert math.isclose(r.json()["thermodynamics"]["u"]["value"], 1.5, rel_tol=1e-9)
+
+
 def test_integral_density_of_states() -> None:
     # ∫ E^{1/2} e^{-βE} dE ∝ β^{-3/2} → U = 3/(2β), 이차 자유도 3개
     r = post(r"\int_0^\infty E^{1/2}e^{-\beta E}\,dE", {})
