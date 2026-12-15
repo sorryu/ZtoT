@@ -1,4 +1,6 @@
 //! 공개 분석 API(`/api/v1/...`). 크기 검사 뒤 Python compute 모듈(`/internal/v1/...`)을 부른다.
+//! 오류는 바로 돌려줄 `HttpResponse`로 다루므로 큰 `Err` 변형을 허용한다.
+#![allow(clippy::result_large_err)]
 
 use std::time::Duration;
 
@@ -107,7 +109,6 @@ fn invalid(reason: &str) -> HttpResponse {
 }
 
 /// 6.1 검사 순서의 1~3번: 본문 크기, JSON 객체, 식 길이.
-#[allow(clippy::result_large_err)]
 fn read_body(bytes: &[u8]) -> Result<Map<String, Value>, HttpResponse> {
     if bytes.len() > MAX_BODY_BYTES {
         return Err(error(
