@@ -42,6 +42,16 @@ def test_preview_keeps_input_fraction() -> None:
     assert r.json()["parse"]["expression_latex"] == r"\frac{e^{2} - e^{\epsilon}}{e^{\beta}}"
 
 
+def test_preview_flattens_sums() -> None:
+    # 파서는 `a+b+c`를 겹친 덧셈으로, `\beta(…)`를 함수 호출로, `1/2`를 `1·2⁻¹`로 읽는다.
+    params = {"E_0": 1, "E_1": 1, "E_2": 1, "E_3": 1}
+    r = post(r"e^{-\beta(E_0+E_1+E_2+E_3)}", params)
+    expected = r"e^{- \beta \left(E_{0} + E_{1} + E_{2} + E_{3}\right)}"
+    assert r.json()["parse"]["expression_latex"] == expected
+    r = post(r"\sum_{n=0}^{\infty} e^{-\beta\hbar\omega(n+1/2)}", {"hbar": 1, "omega": 1})
+    assert r"\left(n + \frac{1}{2}\right)" in r.json()["parse"]["expression_latex"]
+
+
 def test_product_structure_with_left_right() -> None:
     r = post(r"\left(1 + e^{-\beta \epsilon}\right)^{N}", {"epsilon": 1.0, "N": 3})
     assert r.status_code == 200
