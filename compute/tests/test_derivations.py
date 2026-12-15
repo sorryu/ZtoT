@@ -52,6 +52,22 @@ def test_preview_flattens_sums() -> None:
     assert r"\left(n + \frac{1}{2}\right)" in r.json()["parse"]["expression_latex"]
 
 
+def test_integral_density_of_states() -> None:
+    # ∫ E^{1/2} e^{-βE} dE ∝ β^{-3/2} → U = 3/(2β), 이차 자유도 3개
+    r = post(r"\int_0^\infty E^{1/2}e^{-\beta E}\,dE", {})
+    assert r.status_code == 200
+    data = r.json()
+    assert math.isclose(data["thermodynamics"]["u"]["value"], 1.5, rel_tol=1e-9)
+    assert data["recognition"]["type"] == "B"
+
+
+def test_integral_errors() -> None:
+    r = post(r"\int_0^\infty g(E)e^{-\beta E}\,dE", {})
+    assert r.json()["error"]["code"] == "unsupported-syntax"
+    r = post(r"\int_0^\infty e^{\beta E}\,dE", {})
+    assert r.json()["error"]["code"] == "unsupported-derivation"
+
+
 def test_product_structure_with_left_right() -> None:
     r = post(r"\left(1 + e^{-\beta \epsilon}\right)^{N}", {"epsilon": 1.0, "N": 3})
     assert r.status_code == 200
