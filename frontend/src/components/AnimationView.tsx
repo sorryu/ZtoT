@@ -124,6 +124,7 @@ export default function AnimationView({
         <SimulationCanvas
           kind={animation.kind}
           layout={animation.layout ?? null}
+          params={animation.params ?? null}
           frames={frames}
           index={index}
           playing={playing}

@@ -91,7 +91,15 @@ export interface Frame {
   level_counts?: number[]
   mode_energies?: number[]
   particle_energies?: number[]
+  /** 배제 부피 기체: 위치에너지(상수)를 뺀 운동에너지 */
+  kinetic_energy?: number
   spins?: number[]
+}
+
+/** 그림에 필요한 계의 값. collide(부딪치는 기체)일 때 점유율과 차원. */
+export interface AnimationParams {
+  packing?: number
+  dimensions?: number
 }
 
 export interface AnimationResponse {
@@ -105,7 +113,8 @@ export interface AnimationResponse {
     available: boolean
     reason: string | null
     kind: 'levels' | 'modes' | 'particles' | 'energy' | 'spins' | null
-    layout?: 'ring' | 'grid' | null
+    layout?: 'ring' | 'grid' | 'collide' | null
+    params?: AnimationParams | null
     frames: Frame[]
   }
   warnings: Warning[]
