@@ -119,3 +119,12 @@ export interface AnalysisRequest {
   temperature: number
   temperature_range?: TemperatureRange
 }
+
+/** 자연어 → Z 추론 결과. partition_function이 null이면 물리계로 해석하지 못한 것이다(이유는 system). */
+export interface InferResponse {
+  partition_function: string | null
+  temperature_variable?: TemperatureVariable
+  parameters?: Record<string, number>
+  temperature?: number
+  system: string
+}

@@ -39,6 +39,11 @@ async fn main() -> std::io::Result<()> {
     }
 
     let compute = ztot_backend::api::Compute::from_env();
+    // 자연어 입력(Gemini)은 선택이다. 키가 없으면 그 기능만 꺼진다.
+    let llm = ztot_backend::llm::Llm::from_env();
+    if !llm.enabled() {
+        println!("GEMINI_API_KEY 없음: 자연어 입력 꺼짐");
+    }
 
     println!("listening on http://{addr}");
 
@@ -46,6 +51,7 @@ async fn main() -> std::io::Result<()> {
         let app = App::new()
             .app_data(web::Data::new(auth))
             .app_data(web::Data::new(compute.clone()))
+            .app_data(web::Data::new(llm.clone()))
             .configure(ztot_backend::configure);
         match &pool {
             Some(pool) => app.app_data(web::Data::new(pool.clone())),

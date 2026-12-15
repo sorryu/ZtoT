@@ -121,6 +121,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
 cd backend
 AUTH_DEV_BYPASS=true cargo run
 ```
+자연어 입력("말로 설명하기")은 선택입니다. 쓰려면 [Google AI Studio](https://aistudio.google.com/apikey)에서 무료 키를 받아 레포 루트 `.env`에 `GEMINI_API_KEY=`로 넣습니다. 키가 없어도 서버는 뜨고 이 기능만 꺼집니다.
 ###### 3. Frontend → http://localhost:5173
 `/api` 요청은 Vite 프록시가 Rust 서버(8000)로 넘깁니다.
 ```bash

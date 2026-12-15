@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import AnimationView from '../components/AnimationView.tsx'
 import EChart from '../components/EChart.tsx'
 import Tex from '../components/Tex.tsx'
-import { ApiError, analyze, animate, parse } from '../services/api.ts'
+import { ApiError, analyze, animate, infer, parse } from '../services/api.ts'
 import type {
   AnalysisResponse,
   AnimationResponse,
@@ -134,6 +134,11 @@ export default function HomePage() {
   const [animationError, setAnimationError] = useState<ApiErrorBody['error'] | null>(null)
   const [loading, setLoading] = useState(false)
 
+  const [description, setDescription] = useState('')
+  const [inferring, setInferring] = useState(false)
+  const [inferNote, setInferNote] = useState<string | null>(null)
+  const [inferError, setInferError] = useState<ApiErrorBody['error'] | null>(null)
+
   // 1) 식 미리보기와 파라미터 목록
   const debouncedLatex = useDebounced(latex, 300)
   useEffect(() => {
@@ -237,6 +242,34 @@ export default function HomePage() {
     setRangeMax('')
   }
 
+  // 말로 쓴 설명에서 LLM이 Z를 추론해 입력칸을 채운다. 검증은 기존 미리보기(parse)가 맡는다.
+  const runInfer = async () => {
+    if (!description.trim() || inferring) return
+    setInferring(true)
+    setInferError(null)
+    setInferNote(null)
+    try {
+      const r = await infer(description)
+      if (r.partition_function === null) {
+        setInferNote(`Z를 추론하지 못했습니다: ${r.system}`)
+        return
+      }
+      setLatex(r.partition_function)
+      setVariable(r.temperature_variable ?? 'beta')
+      setParamValues(
+        Object.fromEntries(Object.entries(r.parameters ?? {}).map(([k, v]) => [k, String(v)])),
+      )
+      setTemperature(String(r.temperature ?? 1))
+      setRangeMin('')
+      setRangeMax('')
+      setInferNote(`추론한 계: ${r.system} — 아래 식을 확인하세요.`)
+    } catch (e) {
+      setInferError(toError(e))
+    } finally {
+      setInferring(false)
+    }
+  }
+
   const currentT = Number(temperature)
 
   return (
@@ -247,6 +280,33 @@ export default function HomePage() {
           분배함수 Z를 입력하면 F·U·S·Cv와 대표 시스템을 보여 줍니다 (k_B = 1)
         </p>
       </header>
+
+      <section className="card">
+        <label className="field">
+          말로 설명하기 (LLM이 Z를 추론)
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void runInfer()
+            }}
+            rows={2}
+            maxLength={500}
+            placeholder="예: 에너지 준위가 0, ε, 2ε인 입자 하나"
+          />
+        </label>
+        <div className="row">
+          <button
+            type="button"
+            onClick={() => void runInfer()}
+            disabled={inferring || !description.trim()}
+          >
+            {inferring ? '추론 중…' : 'Z 추론'}
+          </button>
+          {inferNote && <span>{inferNote}</span>}
+        </div>
+        {inferError && <ErrorBox error={inferError} />}
+      </section>
 
       <section className="card">
         <label className="field">
