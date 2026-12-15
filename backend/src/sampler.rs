@@ -29,6 +29,8 @@ pub struct Animation {
     pub kind: &'static str,
     /// `spins`일 때 배치: `ring`(이웃끼리 결합한 고리) 또는 `grid`(독립 스핀).
     pub layout: Option<&'static str>,
+    /// 그림에 필요한 계의 값(`collide`: 점유율 `packing`·차원 `dimensions`).
+    pub params: Value,
     pub frames: Vec<Value>,
     pub warnings: Vec<Value>,
 }
@@ -201,6 +203,7 @@ pub fn run(
         verification,
         kind,
         layout: None,
+        params: Value::Null,
         frames,
         warnings,
     }
@@ -327,6 +330,7 @@ pub fn ising_ring(
         verification,
         kind: "spins",
         layout: Some("ring"),
+        params: Value::Null,
         frames,
         warnings: display_warning(n),
     }
@@ -377,9 +381,57 @@ pub fn independent_spins(
         verification,
         kind: "spins",
         layout: Some("grid"),
+        params: Value::Null,
         frames,
         warnings: display_warning(n),
     }
+}
+
+/// 배제 부피를 갖는 기체(강체구·반데르발스). 운동에너지는 이상기체와 같고(입자마다
+/// Gamma(f/2, T)), 평균장 인력은 모든 배치에서 에너지를 `shift`만큼 옮긴다.
+/// 충돌은 화면에서 탄성 충돌로 그리며, 프레임마다 총 운동에너지만 표본으로 맞춘다.
+pub struct Gas {
+    pub n: u64,
+    /// 입자당 운동 자유도(= 차원)
+    pub f: f64,
+    /// 평균장 위치에너지(상수)
+    pub shift: f64,
+    /// 입자가 차지하는 부피 비율
+    pub packing: f64,
+}
+
+pub fn hard_sphere_gas(
+    Gas {
+        n,
+        f,
+        shift,
+        packing,
+    }: Gas,
+    temperature: f64,
+    u: f64,
+    frame_count: usize,
+    seed: u64,
+) -> Animation {
+    let mut anim = run(
+        &Single::Quadratic(f),
+        Some(n),
+        temperature,
+        u - shift,
+        frame_count,
+        seed,
+    );
+    let v = &mut anim.verification;
+    let mean_energy = v["mean_energy"].as_f64().unwrap_or(0.0) + shift;
+    let standard_error = v["standard_error"].as_f64().unwrap_or(0.0);
+    anim.verification = verification_json(mean_energy, standard_error, u);
+    for frame in &mut anim.frames {
+        let kinetic = frame["energy"].as_f64().unwrap_or(0.0);
+        frame["kinetic_energy"] = json!(kinetic);
+        frame["energy"] = json!(kinetic + shift);
+    }
+    anim.layout = Some("collide");
+    anim.params = json!({ "packing": packing, "dimensions": f as u64 });
+    anim
 }
 
 /// 계를 추론하지 못한 Z: 총 에너지를 평균 U, 분산 T²Cv인 정규분포로 근사한다.
@@ -400,6 +452,7 @@ pub fn energy_approx(
         verification: Value::Null,
         kind: "energy",
         layout: None,
+        params: Value::Null,
         frames,
         warnings: Vec::new(),
     }
@@ -470,5 +523,27 @@ mod tests {
         let a = run(&Single::Quadratic(30.0), None, 1.0, 15.0, 5, 7);
         assert_eq!(a.kind, "energy");
         assert_eq!(a.verification["passed"], true);
+    }
+
+    #[test]
+    fn hard_sphere_gas_mean_matches_u() {
+        // 반데르발스: U = 3N/(2β) − aN²/V, N = 10, a = 1, V = 100, T = 1
+        let a = hard_sphere_gas(
+            Gas {
+                n: 10,
+                f: 3.0,
+                shift: -1.0,
+                packing: 0.025,
+            },
+            1.0,
+            14.0,
+            5,
+            3,
+        );
+        assert_eq!(a.verification["passed"], true);
+        assert_eq!(a.layout, Some("collide"));
+        let f = &a.frames[0];
+        let gap = f["energy"].as_f64().unwrap() - f["kinetic_energy"].as_f64().unwrap();
+        assert!((gap + 1.0).abs() < 1e-12);
     }
 }

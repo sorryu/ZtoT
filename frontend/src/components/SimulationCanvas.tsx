@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
-import type { Frame, LevelEnergy } from '../types/api.ts'
+import type { AnimationParams, Frame, LevelEnergy } from '../types/api.ts'
 
 // 대표 시스템을 움직이는 그림으로 보여 준다. 표본(frame)이 바뀔 때마다 그 사이를 보간한다.
 // - levels: 준위 사다리 위의 입자가 다음 표본의 준위로 뛰어오르거나 내려간다.
 // - particles: 상자 속 입자가 에너지에 맞는 속력(∝ √E)으로 날아다니고 벽에서 튕긴다.
+//   collide(배제 부피 기체)면 크기가 있는 입자끼리 탄성 충돌하고, 표본이 바뀔 때마다
+//   총 운동에너지만 표본 값에 맞춘다(열저장고 역할).
 // - modes: 이차 모드마다 진동자 하나. 진폭 ∝ √E.
 // - energy: 계 전체 에너지를 게이지로 보여 주고 U(평균) 위치를 표시한다.
 // - spins: ↑·↓ 스핀. ring은 이웃끼리 결합한 고리(어긋난 결합을 강조), grid는 독립 스핀.
@@ -21,7 +23,8 @@ interface Props {
   playing: boolean
   fps: number
   levels: LevelEnergy[] | null
-  layout?: 'ring' | 'grid' | null
+  layout?: 'ring' | 'grid' | 'collide' | null
+  params?: AnimationParams | null
 }
 
 interface Palette {
@@ -120,6 +123,7 @@ export default function SimulationCanvas({
   fps,
   levels,
   layout,
+  params,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   // 그리기 루프가 최신 props를 읽도록 ref에 둔다.
@@ -180,6 +184,47 @@ export default function SimulationCanvas({
       y: Math.random(),
       a: Math.random() * Math.PI * 2,
     }))
+    // collide: 크기가 있는 입자의 위치·속도(상자 폭 = 1, 높이 = aspect)
+    const collide = kind === 'particles' && layout === 'collide'
+    const dims = params?.dimensions ?? 3
+    const packing = params?.packing ?? 0
+    // 실제 점유율이 너무 작으면 충돌이 거의 안 보여 화면에서는 키운다.
+    const shownPacking = Math.min(0.35, Math.max(0.08, packing))
+    const aspect = () => (HEIGHT - 40) / Math.max(1, width - 24)
+    const base = 0.22 // 평균 에너지 입자가 1초에 상자 폭의 22%를 간다
+    const radius = (() => {
+      if (!collide || nP === 0) return 0
+      if (dims === 1) return Math.min(0.03, shownPacking / (2 * nP))
+      return Math.min(0.06, Math.sqrt((shownPacking * aspect()) / (nP * Math.PI)))
+    })()
+    const discs: { x: number; y: number; vx: number; vy: number; hit: number }[] = []
+    if (collide) {
+      const h = aspect()
+      for (let i = 0; i < nP; i++) {
+        let x = 0
+        let y = h / 2
+        for (let t = 0; t < 200; t++) {
+          x = radius + Math.random() * (1 - 2 * radius)
+          y = dims === 1 ? h / 2 : radius + Math.random() * (h - 2 * radius)
+          if (discs.every((d) => (d.x - x) ** 2 + (d.y - y) ** 2 > 4 * radius * radius)) break
+        }
+        const e = valuesOf(frames[0])[i] ?? meanVal
+        const speed = base * Math.sqrt(Math.max(0, e) / meanVal)
+        const a = dims === 1 ? (Math.random() < 0.5 ? 0 : Math.PI) : Math.random() * Math.PI * 2
+        discs.push({ x, y, vx: speed * Math.cos(a), vy: speed * Math.sin(a), hit: -1e9 })
+      }
+    }
+    // 표본이 바뀌면 방향·분배는 그대로 두고 총 운동에너지(Σv²)만 표본 값에 맞춘다.
+    const thermostat = (es: number[]) => {
+      const target = es.reduce((a, b) => a + Math.max(0, b), 0) / meanVal
+      const now = discs.reduce((a, d) => a + (d.vx ** 2 + d.vy ** 2) / base ** 2, 0)
+      if (now <= 0 || target <= 0) return
+      const s = Math.sqrt(target / now)
+      for (const d of discs) {
+        d.vx *= s
+        d.vy *= s
+      }
+    }
     // modes: 위상
     const nM = kind === 'modes' ? valuesOf(frames[0]).length : 0
     const phase = Array.from({ length: nM }, () => Math.random() * Math.PI * 2)
@@ -211,6 +256,7 @@ export default function SimulationCanvas({
       } else if (kind === 'particles' || kind === 'modes') {
         prevVals = nextVals.length ? nextVals : valuesOf(f)
         nextVals = valuesOf(f)
+        if (collide) thermostat(nextVals)
       } else {
         prevE = shownIndex < 0 ? f.energy : nextE
         nextE = f.energy
@@ -239,6 +285,7 @@ export default function SimulationCanvas({
       ctx.textBaseline = 'middle'
 
       if (kind === 'levels') drawLevels(k)
+      else if (kind === 'particles' && collide) drawCollide(now, isPlaying ? dt : 0)
       else if (kind === 'particles') drawParticles(k, isPlaying ? dt : 0)
       else if (kind === 'modes') drawModes(k)
       else if (kind === 'spins') drawSpins(k)
@@ -334,7 +381,6 @@ export default function SimulationCanvas({
       ctx.strokeStyle = palette.border
       ctx.lineWidth = 2
       ctx.strokeRect(pad, pad + 16, bw, bh)
-      const base = 0.22 // 평균 에너지 입자가 1초에 상자 폭의 22%를 간다
       for (let i = 0; i < pos.length; i++) {
         const e0 = prevVals[i] ?? 0
         const e1 = nextVals[i] ?? 0
@@ -359,6 +405,97 @@ export default function SimulationCanvas({
       ctx.fillStyle = palette.muted
       ctx.textAlign = 'left'
       ctx.fillText('속력 ∝ √E, 색: 파랑(느림) → 빨강(빠름)', pad, 8)
+    }
+
+    const stepCollide = (dt: number, now: number) => {
+      const h = aspect()
+      const vmax = Math.max(1e-9, ...discs.map((d) => Math.hypot(d.vx, d.vy)))
+      const steps = Math.min(40, Math.ceil((vmax * dt) / (radius * 0.5)) || 1)
+      const sdt = dt / steps
+      const dia2 = 4 * radius * radius
+      for (let s = 0; s < steps; s++) {
+        for (const d of discs) {
+          d.x += d.vx * sdt
+          d.y += d.vy * sdt
+          if (d.x < radius || d.x > 1 - radius) {
+            d.vx = -d.vx
+            d.x = Math.min(1 - radius, Math.max(radius, d.x))
+          }
+          if (d.y < radius || d.y > h - radius) {
+            d.vy = -d.vy
+            d.y = Math.min(h - radius, Math.max(radius, d.y))
+          }
+        }
+        for (let i = 0; i < discs.length; i++) {
+          for (let j = i + 1; j < discs.length; j++) {
+            const a = discs[i]
+            const b = discs[j]
+            const dx = b.x - a.x
+            const dy = b.y - a.y
+            const r2 = dx * dx + dy * dy
+            if (r2 >= dia2 || r2 === 0) continue
+            const r = Math.sqrt(r2)
+            const nx = dx / r
+            const ny = dy / r
+            // 같은 질량의 탄성 충돌: 법선 방향 속도 성분을 맞바꾼다.
+            const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny
+            if (rel > 0) {
+              a.vx -= rel * nx
+              a.vy -= rel * ny
+              b.vx += rel * nx
+              b.vy += rel * ny
+              a.hit = now
+              b.hit = now
+            }
+            // 겹친 만큼 떼어 놓는다.
+            const push = (2 * radius - r) / 2
+            a.x -= nx * push
+            a.y -= ny * push
+            b.x += nx * push
+            b.y += ny * push
+          }
+        }
+      }
+    }
+
+    const drawCollide = (now: number, dt: number) => {
+      const pad = 12
+      const bw = width - pad * 2
+      const h = aspect()
+      const bh = bw * h
+      const top = pad + 16
+      if (dt > 0) stepCollide(dt, now)
+      ctx.strokeStyle = palette.border
+      ctx.lineWidth = 2
+      ctx.strokeRect(pad, top, bw, bh)
+      const vRef = base * Math.sqrt(maxVal / meanVal)
+      for (const d of discs) {
+        const sp = Math.hypot(d.vx, d.vy)
+        const color = heat(Math.min(1, sp / vRef))
+        const cx = pad + d.x * bw
+        const cy = top + d.y * bw
+        const r = Math.max(2, radius * bw)
+        ctx.fillStyle = color
+        ctx.beginPath()
+        if (dims === 1) ctx.rect(cx - r, cy - 10, 2 * r, 20)
+        else ctx.arc(cx, cy, r, 0, Math.PI * 2)
+        ctx.fill()
+        if (now - d.hit < 160) {
+          ctx.strokeStyle = palette.text
+          ctx.lineWidth = 1.5
+          ctx.stroke()
+        }
+      }
+      ctx.fillStyle = palette.muted
+      ctx.textAlign = 'left'
+      const pct = (x: number) => `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`
+      const scaleNote =
+        Math.abs(shownPacking - packing) > 1e-9 ? ` (화면 ${pct(shownPacking)}로 조정)` : ''
+      ctx.fillText(
+        `탄성 충돌(테두리: 방금 부딪침), 색: 속력 · 점유율 ${pct(packing)}${scaleNote}`,
+        pad,
+        8,
+      )
     }
 
     const drawModes = (k: number) => {
@@ -512,7 +649,7 @@ export default function SimulationCanvas({
       ro.disconnect()
       mq.removeEventListener('change', onScheme)
     }
-  }, [kind, frames, levels, layout])
+  }, [kind, frames, levels, layout, params])
 
   return (
     <canvas

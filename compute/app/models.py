@@ -5,6 +5,8 @@ Z는 에너지 준위와 겹침수까지만 정하므로 계를 유일하게 정
 맞는지 확인한다.
 
 돌려주는 값: {"id", "label", "description", "parameters"} 또는 None.
+- hard-sphere-gas: Z ∝ (V − N·b)^N · β^(−fN/2) · e^(β·c) → 배제 부피 b를 갖고 서로 부딪치는 입자 N개
+  (c ≠ 0이면 평균장 인력이 있는 반데르발스 기체, f = 1이면 1차원 강체 막대 기체)
 - ising-1d: Z = a^N + b^N, a ± b = 2e^(±βJ) → 고리 모양 1차원 이징 N스핀(결합 J, 외부장 없음)
 - paramagnet: 독립 입자 N개, 단일 입자 준위 2개 → 2상태 스핀 N개
 - oscillators: 간격이 같은 겹침 없는 준위 사다리(계 하나 또는 독립 입자 N개) → 양자 조화진동자
@@ -26,7 +28,7 @@ CAVEAT = "같은 Z를 갖는 다른 계도 있을 수 있습니다. 이 그림�
 
 def infer(z: sp.Expr, subs: dict, recognition: dict) -> dict:
     try:
-        model = _ising(z, subs) or _from_recognition(recognition)
+        model = _ising(z, subs) or _hard_spheres(z, subs) or _from_recognition(recognition)
     except Exception:
         model = None
     return model or {
@@ -85,6 +87,71 @@ def _ising(z: sp.Expr, subs: dict) -> dict | None:
             "한 프레임에 한 번씩 훑어 바꿉니다. " + CAVEAT
         ),
         "parameters": {"N": int(n), "J": j},
+    }
+
+
+def _hard_spheres(z: sp.Expr, subs: dict) -> dict | None:
+    """Z 안의 (V − N·b)^N 인자를 배제 부피로 읽고, U = fN/(2β) − c 꼴인지 확인한다."""
+    found = None
+    for node in sp.preorder_traversal(z):
+        if not isinstance(node, sp.Pow) or not isinstance(node.exp, sp.Symbol):
+            continue
+        n_sym = node.exp
+        if n_sym not in subs or not node.base.has(n_sym):
+            continue
+        slope = sp.diff(node.base, n_sym)
+        if slope.has(n_sym):
+            continue
+        volume = node.base.subs(n_sym, 0).subs(subs)
+        b = (-slope).subs(subs)
+        if volume.is_number and b.is_number and b > 0:
+            found = (n_sym, float(volume), float(b))
+            break
+    if found is None:
+        return None
+    n_sym, volume, b = found
+    n = subs[n_sym]
+    if not (isinstance(n, sp.Integer) and n > 0) or volume <= int(n) * b:
+        return None
+    n = int(n)
+
+    fu = sp.lambdify(BETA, -sp.diff(sp.log(z.subs(subs)), BETA), "mpmath")
+    u1, u2, u_half = (float(fu(beta)) for beta in (1.0, 2.0, 0.5))
+    kinetic = 2 * (u1 - u2)  # fN/2
+    shift = u1 - kinetic  # 위치에너지(상수)
+    if not math.isclose(2 * kinetic + shift, u_half, rel_tol=1e-9, abs_tol=1e-9):
+        return None
+    f = round(2 * kinetic / n, 9)
+    if f not in (1.0, 2.0, 3.0):
+        return None
+    # 실제로 입자가 차지하는 비율. 반데르발스 b는 3차원에서 입자 부피의 4배, 2차원에서 넓이의 2배다.
+    packing = n * b / volume / {1.0: 1, 2.0: 2, 3.0: 4}[f]
+    dim = int(f)
+    if f == 1.0:
+        name = "1차원 강체 막대 기체"
+    elif shift != 0:
+        name = "반데르발스 기체"
+    else:
+        name = "강체구 기체"
+    u_text = ("N" if dim == 1 else f"{dim}N") + "/(2β)"
+    if shift:
+        u_text += f" {'−' if shift < 0 else '+'} {abs(shift):g}"
+    attraction = (
+        f"인력은 평균장이라 모든 배치에서 에너지를 똑같이 {shift:g}만큼 옮기므로 그림에는 힘으로 "
+        "나타나지 않습니다. "
+        if shift != 0
+        else ""
+    )
+    return {
+        "id": "hard-sphere-gas",
+        "label": f"{name} ({dim}차원, 입자 {n}개, 점유율 {packing:.0%})",
+        "description": (
+            f"Z에 (V − N·b)^N 인자가 있어 입자마다 부피 b를 차지해 서로 겹치지 못하는(부딪치는) "
+            f"기체로 보았고, U = {u_text}이라 "
+            f"운동 자유도는 입자당 {dim}개입니다. 프레임마다 총 운동에너지를 볼츠만 분포에서 뽑고, "
+            "그 사이에는 입자들이 탄성 충돌하며 에너지를 주고받습니다. " + attraction + CAVEAT
+        ),
+        "parameters": {"N": n, "f": f, "packing": packing, "shift": shift},
     }
 
 

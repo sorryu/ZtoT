@@ -254,6 +254,26 @@ async fn animations(compute: web::Data<Compute>, body: web::Bytes) -> HttpRespon
             })),
             _ => None,
         },
+        Some("hard-sphere-gas") => match (
+            count,
+            params["f"].as_f64(),
+            params["shift"].as_f64(),
+            params["packing"].as_f64(),
+        ) {
+            (Some(n), _, _, _) if n > sampler::MAX_PARTICLES => {
+                return unavailable("입자 수가 한도(10,000)를 넘었습니다", warnings);
+            }
+            (Some(n), Some(f), Some(shift), Some(packing)) => Some(Box::new(move || {
+                let gas = sampler::Gas {
+                    n,
+                    f,
+                    shift,
+                    packing,
+                };
+                sampler::hard_sphere_gas(gas, temperature, u, frame_count, seed)
+            })),
+            _ => None,
+        },
         Some("energy-approx") => {
             let cv = derived["thermodynamics"]["cv"]["value"]
                 .as_f64()
@@ -315,6 +335,7 @@ fn respond(anim: sampler::Animation, mut warnings: Vec<Value>, meta: Value) -> H
             "reason": null,
             "kind": anim.kind,
             "layout": anim.layout,
+            "params": anim.params,
             "frames": anim.frames,
         },
         "warnings": warnings,
