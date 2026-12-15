@@ -10,6 +10,8 @@ use serde_json::{Value, json};
 const MAX_DESCRIPTION_CHARS: usize = 500;
 const MAX_LATEX_CHARS: usize = 500;
 const TIME_LIMIT: Duration = Duration::from_secs(30);
+/// 식 500자와 파라미터 몇 개, 계 이름이 들어가는 JSON에 충분한 길이.
+const MAX_OUTPUT_TOKENS: u32 = 512;
 const DEFAULT_MODEL: &str = "gemini-flash-lite-latest";
 const ENDPOINT: &str = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -94,13 +96,40 @@ fn param_name(raw: &str) -> Option<String> {
     ok.then(|| name.to_string())
 }
 
+/// Gemini가 JSON 문자열에 `\beta`를 이스케이프하지 않고 넣으면 `\b`가 백스페이스로 읽힌다
+/// (`\frac`→폼피드, `\tanh`→탭, `\nu`→줄바꿈, `\rho`→복귀도 같다). LaTeX에는 이런 제어 문자가
+/// 나올 일이 없으므로, 영문자 앞의 제어 문자를 원래의 `\` + 글자로 되돌린다.
+fn repair_escapes(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 8);
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        let letter = match c {
+            '\u{8}' => Some('b'),
+            '\u{c}' => Some('f'),
+            '\t' => Some('t'),
+            '\n' => Some('n'),
+            '\r' => Some('r'),
+            _ => None,
+        };
+        match letter {
+            Some(l) if chars.peek().is_some_and(|n| n.is_ascii_alphabetic()) => {
+                out.push('\\');
+                out.push(l);
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
 /// Gemini 응답 본문에서 추론 결과를 꺼내 공개 응답 형태로 바꾼다.
 pub fn to_response(gemini: &Value) -> Result<Value, &'static str> {
     let text = gemini["candidates"][0]["content"]["parts"][0]["text"]
         .as_str()
         .ok_or("응답에 본문이 없습니다")?;
     let out: Value = serde_json::from_str(text).map_err(|_| "응답이 JSON이 아닙니다")?;
-    let latex = out["partition_function"].as_str().unwrap_or("").trim();
+    let repaired = repair_escapes(out["partition_function"].as_str().unwrap_or(""));
+    let latex = repaired.trim();
     let system = out["system"].as_str().unwrap_or("").to_string();
     if latex.is_empty() {
         return Ok(json!({ "partition_function": null, "system": system }));
@@ -165,6 +194,10 @@ async fn infer(llm: Option<web::Data<Llm>>, body: web::Json<Value>) -> HttpRespo
         "contents": [{ "role": "user", "parts": [{ "text": description }] }],
         "generationConfig": {
             "temperature": 0,
+            // 응답 시간을 줄인다: 출력은 짧은 JSON 하나라 길이를 묶고, 생각(thinking) 단계는 최소로 둔다.
+            // 현행 Flash-Lite는 `thinkingBudget: 0`을 400으로 거부하고 `thinkingLevel`만 받는다(2026-12-16 확인).
+            "maxOutputTokens": MAX_OUTPUT_TOKENS,
+            "thinkingConfig": { "thinkingLevel": "minimal" },
             "responseMimeType": "application/json",
             "responseSchema": schema(),
         },
@@ -235,6 +268,18 @@ mod tests {
 
     fn wrap(inner: Value) -> Value {
         json!({ "candidates": [{ "content": { "parts": [{ "text": inner.to_string() }] } }] })
+    }
+
+    #[test]
+    fn repairs_unescaped_latex() {
+        // 모델이 쓴 원문 JSON 텍스트: `\beta`·`\frac`·`\tanh`·`\nu`·`\rho`가 JSON 이스케이프로 읽힌다.
+        let text = r#"{"system":"x","partition_function":"\frac{1}{\nu} e^{-\beta \rho} \tanh(x)","temperature_variable":"beta","parameters":[],"temperature":1}"#;
+        let gemini = json!({ "candidates": [{ "content": { "parts": [{ "text": text }] } }] });
+        let v = to_response(&gemini).unwrap();
+        assert_eq!(
+            v["partition_function"],
+            r"\frac{1}{\nu} e^{-\beta \rho} \tanh(x)"
+        );
     }
 
     #[test]
