@@ -2,7 +2,7 @@
 
 분배함수로부터 열역학량을 유도하고 그 일관성을 자동 검증하는 서비스.
 
-🔗 **배포**: ____ (Vercel 기본 도메인, 배포 후 채움)
+🔗 **배포**: https://ztot.vercel.app (서버: https://ztot.fly.dev)
 
 > [!Note] 
 > 이 프로젝트는 열및통계물리 과목의 과제로 시작되었으며, 과제 기간(~2026.12.15)에는 PR과 이슈 제안은 받지 않습니다.
@@ -18,19 +18,21 @@
 
 | 분류                | 기술                                         | 비고 (역할 및 상세)                                                                                  |
 | ----------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| **Main Server**   | **Rust, Actix-web**                        | 메인 웹 서버이자 핵심 로직. 공개 REST API, 입력 한도·시간 제한, 표본 추출(대표 시스템 샘플러)과 평균 에너지 검증, Python 모듈 호출 (`reqwest`, `serde`, `rand`) |
-| **Compute**       | **Python, FastAPI**                        | 데이터 구조체·수학·수치 연산 모듈. LaTeX 파싱, 기호 유도, 유형 인식, 수치 곡선 (`SymPy`, `SciPy`, `NumPy`, `Pandas`, `Pydantic`). 외부에 공개하지 않는 내부 REST 서비스 |
-| **Frontend**      | **TypeScript, React, Vite**                | 웹 UI 및 데이터 시각화 (`ECharts`, 수식 표시 `KaTeX`)                                                      |
+| **Main Server**   | **Rust, Actix-web**                        | 메인 웹 서버이자 핵심 로직. 공개 REST API, 입력 한도·시간 제한(계산 10초), 표본 추출(대표 시스템 샘플러)과 평균 에너지 검증, Python 모듈·Gemini 호출 (`reqwest`, `serde`, `rand`) |
+| **Compute**       | **Python, FastAPI**                        | 수학·수치 연산 모듈. LaTeX 파싱, 기호 유도, 유형 인식, Z에서 계(모델) 추론, 수치 곡선 (`SymPy`, `mpmath`, `Pydantic`). 외부에 공개하지 않는 내부 REST 서비스. `SciPy`·`NumPy`·`Pandas`는 의존성에만 있고 아직 쓰지 않는다 |
+| **LLM (선택)**    | **Google Gemini API**                      | "말로 설명하기": 자연어 설명에서 Z를 추론해 입력칸을 채운다. `GEMINI_API_KEY`가 없으면 이 기능만 꺼진다 |
+| **Frontend**      | **TypeScript, React, Vite**                | 웹 UI 및 데이터 시각화 (`ECharts`, 수식 표시 `KaTeX`, 시뮬레이션 캔버스)                                       |
 | **Database**      | **PostgreSQL**                             | 메인 RDBMS. Rust 서버가 `sqlx`로 접근. 시뮬레이션 기록을 도입할 때 쓴다(분석 기능 자체는 DB 없이 동작)                         |
-| **Auth**          | **Google OIDC** (`openidconnect` 크레이트)     | Google 소셜 로그인. 로그인을 도입할 때 Rust 서버에 붙인다                                                        |
-| **Infra & CI/CD** | **Vercel, Docker, Fly.io, GitHub Actions** | 프론트는 Vercel, Rust 서버와 Python 모듈은 한 컨테이너로 Fly.io에 배포. 테스트·배포 자동화는 GitHub Actions         |
-| **Test**          | **proptest, Hypothesis, Playwright**       | 속성 기반 단위 테스트(Rust/Python) 및 E2E 테스트                                                           |
+| **Auth**          | **Google OIDC** (`openidconnect` 크레이트)     | Google 소셜 로그인. 아직 도입 전이며, 지금은 개발용 우회(`AUTH_DEV_BYPASS`)와 `/api/me`만 있다              |
+| **Infra & CI/CD** | **Vercel, Docker, Fly.io, GitHub Actions** | 프론트는 Vercel, Rust 서버와 Python 모듈은 한 컨테이너로 Fly.io에 배포. 테스트는 GitHub Actions(CI). 배포 현황은 아래 "배포 & 도메인" 참고 |
+| **Test**          | **cargo test, pytest, Hypothesis**         | Rust 단위·통합 테스트, Python 속성 기반 테스트. Rust 속성 기반 테스트(`proptest`)와 E2E(Playwright)는 아직 도입 전 |
 
 **서비스 구성**
 
 ```
 브라우저 ──▶ Vercel (React SPA) ──/api──▶ Rust 서버 (Actix-web, 공개) ──REST(내부)──▶ Python 모듈 (FastAPI)
-                                              │                                      SymPy · SciPy · NumPy · Pandas
+                                              │                                      SymPy · mpmath
+                                              ├──▶ Gemini API (선택, 말로 설명하기)
                                               └──▶ PostgreSQL (기록 도입 시)
 ```
 
@@ -49,39 +51,48 @@
 ```
 ZtoT/
 ├── backend/          # Rust 메인 서버 (Actix-web)
-│   ├── src/          #   공개 REST API · 입력 한도·시간 제한 · Python 모듈 호출 · 대표 시스템 샘플러(표본 추출) · 평균 에너지 검증 · DB 접근(sqlx) · 인증
+│   ├── src/          #   공개 REST API(api) · 입력 한도·시간 제한 · Python 모듈 호출 · 대표 시스템 샘플러(sampler) · 평균 에너지 검증 · Gemini 호출(llm) · DB 접근(db, sqlx) · 개발용 로그인 우회(auth)
 │   ├── migrations/   #   DB 스키마·마이그레이션 (기록 도입 시)
-│   └── tests/        #   proptest 속성 기반 테스트
+│   └── tests/        #   통합 테스트 (health · auth · db)
 ├── compute/          # Python 모듈 (FastAPI, 내부 전용)
-│   ├── app/          #   LaTeX 파싱 · 기호 유도(SymPy) · 유형 인식 · 수치 곡선(SciPy·NumPy) · 요청·응답 모델(Pydantic)
-│   └── tests/        #   Hypothesis 속성 기반 테스트
+│   ├── app/          #   LaTeX 파싱 · 기호 유도(SymPy) · 유형 인식 · 수치 평가(mpmath)(engine) · 계 추론(models) · 요청·응답 모델(Pydantic)
+│   └── tests/        #   pytest · Hypothesis 속성 기반 테스트
 ├── frontend/         # React + TypeScript + Vite (Vercel 배포)
-│   ├── src/          #   입력·미리보기 · 결과·그래프(ECharts) · 대표 시스템 애니메이션
-│   └── e2e/          #   Playwright E2E 테스트
+│   ├── src/          #   말로 설명하기 · 입력·미리보기 · 결과·그래프(ECharts) · 대표 시스템 시뮬레이션(캔버스)
+│   └── vercel.json   #   Vercel 설정 (SPA · /api rewrite)
 ├── docs/             # 프로젝트 문서 (DECISIONS 등)
 ├── .github/          # CI/CD 워크플로 (GitHub Actions) · PR / 이슈 템플릿
 ├── Dockerfile        # 서버 컨테이너 이미지 (Rust 서버 + Python 모듈)
-├── fly.toml          # Fly.io 배포 설정
-└── vercel.json       # Vercel 설정 (프론트 빌드 · /api rewrite)
+├── docker-compose.yml # 로컬 Postgres (선택)
+├── deploy/           # 컨테이너 시작 스크립트 (compute를 띄운 뒤 Rust 서버 실행)
+└── fly.toml          # Fly.io 배포 설정
 ```
 
 ## 배포 & 도메인
 
-사이트는 **Vercel 기본 도메인(`*.vercel.app`)** 을 임시로 쓴다. 서버는 Fly.io 기본 도메인(`ztot.fly.dev`)에 두고 프론트가 `/api`로 호출한다. 서버 주소는 사용자가 직접 입력하지 않는다.
+사이트는 **Vercel 기본 도메인(`ztot.vercel.app`)** 을 임시로 쓴다. 서버는 Fly.io 기본 도메인(`ztot.fly.dev`)에 두고, 프론트의 `/api` 요청을 Vercel rewrite(`frontend/vercel.json`)가 서버로 넘긴다. 서버 주소는 사용자가 직접 입력하지 않는다.
 
 구조:
-- **프론트**: GitHub → Vercel. `frontend/`를 정적으로 빌드해 배포한다.
-- **서버**: GitHub → GitHub Actions → Fly.io. `main` 브랜치에 push되면 GitHub Actions가 CI(Rust · Python · Frontend)를 돌리고, 통과하면 Docker 이미지(Rust 서버 + Python 모듈)를 빌드해 Fly.io에 배포한다.
+- **프론트**: `frontend/`를 정적으로 빌드해 Vercel에 배포한다. 지금은 Vercel 프로젝트가 GitHub에 연결되어 있지 않아 `frontend/`에서 `vercel deploy --prod`로 직접 배포한다.
+- **서버**: Docker 이미지(Rust 서버 + Python 모듈) 하나를 Fly.io(앱 `ztot`, `nrt`)에 배포한다. `main`에 push되면 `deploy.yml`이 배포하도록 되어 있지만, 저장소 secret `FLY_API_TOKEN`이 없으면 배포 단계를 건너뛴다. 지금은 secret이 없어 레포 루트에서 `fly deploy --remote-only`로 직접 배포한다.
+- **CI**: `main`으로 향하는 PR마다 GitHub Actions가 backend · compute · frontend · pre-commit 검사를 돌린다.
+- **비밀값**: `GEMINI_API_KEY`는 Fly secret으로 넣어 두었다(`fly secrets set`). 없으면 "말로 설명하기"만 꺼진다.
 
 추후 커스텀 도메인으로 연결한다.
 
 ## 주요 페이지
 
-**Public (누구나)**
+**지금 (프로토타입, 로그인 없이 한 화면)**
+- 말로 설명하기: 계를 글로 설명하면 Gemini가 Z를 추론해 입력칸을 채운다(선택 기능)
+- Z 입력·미리보기: 예제 선택, LaTeX 입력, 온도 변수(β 또는 T)·파라미터 값, 입력한 식의 미리보기
+- 열역학량: F·U·S·Cv의 식과 값, 온도에 따른 곡선
+- 대표 시스템 시뮬레이션: Z에 맞는 계(준위계·이상기체·진동자·스핀·이징 고리 등, 없으면 에너지 요동 근사)를 추론해 캔버스로 움직임을 보여 주고, 표본 평균 에너지를 U와 비교해 검증한다
+
+**계획 — Public (누구나)**
 - 홈 / 랜딩 (스크롤형, 설명에 따른 애니메이션)
 - 모델 목록 (카드형, 필터)
 
-**Private (로그인 — Google 소셜 로그인)**
+**계획 — Private (로그인 — Google 소셜 로그인)**
 - 모델 시뮬레이션 (분배함수에 따른 미시 상태의 움직임 + 열역학량 표시)
 - 시뮬레이션 검증 (여러 분배함수의 유도값·시뮬레이션 값 등 구한 값과 그래프를 전부 서로 비교)
 - 시뮬레이션 기록
