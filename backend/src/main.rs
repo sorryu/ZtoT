@@ -38,11 +38,14 @@ async fn main() -> std::io::Result<()> {
         println!("AUTH_DEV_BYPASS: 무시됨(개발 환경이 아니거나 값이 true/1이 아님)");
     }
 
+    let compute = ztot_backend::api::Compute::from_env();
+
     println!("listening on http://{addr}");
 
     HttpServer::new(move || {
         let app = App::new()
             .app_data(web::Data::new(auth))
+            .app_data(web::Data::new(compute.clone()))
             .configure(ztot_backend::configure);
         match &pool {
             Some(pool) => app.app_data(web::Data::new(pool.clone())),
