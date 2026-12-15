@@ -1,11 +1,428 @@
-import SampleChart from '../components/SampleChart.tsx'
+import { useEffect, useMemo, useState } from 'react'
+import AnimationView from '../components/AnimationView.tsx'
+import EChart from '../components/EChart.tsx'
+import Tex from '../components/Tex.tsx'
+import { ApiError, analyze, animate, parse } from '../services/api.ts'
+import type {
+  AnalysisResponse,
+  AnimationResponse,
+  ApiErrorBody,
+  Parameters,
+  QuantityKey,
+  TemperatureVariable,
+} from '../types/api.ts'
+
+interface Example {
+  name: string
+  latex: string
+  variable: TemperatureVariable
+  params: Record<string, string>
+  temperature: string
+}
+
+// M5 예제 입력. MVP 학생 시나리오 점검 표의 Z.
+const EXAMPLES: Example[] = [
+  {
+    name: '이준위계',
+    latex: '1 + e^{-\\beta \\epsilon}',
+    variable: 'beta',
+    params: { epsilon: '1' },
+    temperature: '1',
+  },
+  {
+    name: '양자 조화진동자',
+    latex: '\\frac{1}{2\\sinh(\\beta\\hbar\\omega/2)}',
+    variable: 'beta',
+    params: { hbar: '1', omega: '1' },
+    temperature: '1',
+  },
+  {
+    name: '고전 이상기체',
+    latex: '\\frac{V^N}{N!} \\left(\\frac{2\\pi m}{\\beta h^2}\\right)^{3N/2}',
+    variable: 'beta',
+    params: { V: '1', N: '50', m: '1', h: '1' },
+    temperature: '1',
+  },
+  {
+    name: 'N개 독립 스핀 (상자성체)',
+    latex: '(2\\cosh(\\beta\\mu B))^N',
+    variable: 'beta',
+    params: { mu: '1', B: '1', N: '20' },
+    temperature: '1',
+  },
+  {
+    name: '아인슈타인 고체',
+    latex: '\\left(\\frac{1}{2\\sinh(\\beta\\epsilon/2)}\\right)^{3N}',
+    variable: 'beta',
+    params: { epsilon: '1', N: '10' },
+    temperature: '1',
+  },
+  {
+    name: '1차원 이징 (N 스핀 고리)',
+    latex: '(2\\cosh(\\beta J))^N + (2\\sinh(\\beta J))^N',
+    variable: 'beta',
+    params: { J: '1', N: '8' },
+    temperature: '1',
+  },
+  {
+    name: '조화진동자 (합으로 입력)',
+    latex: '\\sum_{n=0}^{\\infty} e^{-\\beta\\hbar\\omega(n+1/2)}',
+    variable: 'beta',
+    params: { hbar: '1', omega: '1' },
+    temperature: '1',
+  },
+]
+
+const QUANTITIES: { key: QuantityKey; label: string; tex: string; unit: string }[] = [
+  { key: 'f', label: '자유에너지', tex: 'F', unit: '에너지 단위' },
+  { key: 'u', label: '내부에너지', tex: 'U', unit: '에너지 단위' },
+  { key: 's', label: '엔트로피', tex: 'S', unit: '무차원' },
+  { key: 'cv', label: '열용량', tex: 'C_V', unit: '무차원' },
+]
+
+function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value)
+  useEffect(() => {
+    const id = setTimeout(() => setV(value), ms)
+    return () => clearTimeout(id)
+  }, [value, ms])
+  return v
+}
+
+function ErrorBox({ error }: { error: ApiErrorBody['error'] }) {
+  return (
+    <div className="error">
+      <strong>{error.message}</strong> <code>{error.code}</code>
+      {error.details && (
+        <ul>
+          {error.details.map((d, i) => (
+            <li key={i}>
+              {d.position !== null && `위치 ${d.position}: `}
+              {d.reason}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function toError(e: unknown): ApiErrorBody['error'] | null {
+  if (e instanceof DOMException && e.name === 'AbortError') return null
+  if (e instanceof ApiError) return e.body
+  return { code: 'client-error', message: String(e) }
+}
+
+function fmt(x: number): string {
+  return Math.abs(x) >= 1e5 || (x !== 0 && Math.abs(x) < 1e-4) ? x.toExponential(5) : x.toFixed(6)
+}
 
 export default function HomePage() {
+  const [latex, setLatex] = useState(EXAMPLES[0].latex)
+  const [variable, setVariable] = useState<TemperatureVariable>(EXAMPLES[0].variable)
+  const [paramValues, setParamValues] = useState<Record<string, string>>(EXAMPLES[0].params)
+  const [temperature, setTemperature] = useState(EXAMPLES[0].temperature)
+  const [rangeMin, setRangeMin] = useState('')
+  const [rangeMax, setRangeMax] = useState('')
+
+  const [preview, setPreview] = useState<{ latex: string; params: string[] } | null>(null)
+  const [parseError, setParseError] = useState<ApiErrorBody['error'] | null>(null)
+  const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null)
+  const [analysisError, setAnalysisError] = useState<ApiErrorBody['error'] | null>(null)
+  const [animation, setAnimation] = useState<AnimationResponse | null>(null)
+  const [animationKey, setAnimationKey] = useState(0)
+  const [animationError, setAnimationError] = useState<ApiErrorBody['error'] | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  // 1) 식 미리보기와 파라미터 목록
+  const debouncedLatex = useDebounced(latex, 300)
+  useEffect(() => {
+    const ctrl = new AbortController()
+    const params: Parameters = Object.fromEntries(Object.keys(paramValues).map((k) => [k, null]))
+    // 아직 모르는 기호는 파라미터로 받아들이도록, 선언되지 않은 기호 오류면 그 이름을 더해 다시 묻는다.
+    const run = async (p: Parameters, depth: number): Promise<void> => {
+      try {
+        const r = await parse(debouncedLatex, variable, p, ctrl.signal)
+        setPreview({ latex: r.expression_latex, params: r.variables.parameters })
+        setParseError(null)
+      } catch (e) {
+        const err = toError(e)
+        if (!err) return
+        if (err.code === 'undeclared-variable' && err.details && depth < 2) {
+          const more = { ...p }
+          for (const d of err.details) more[d.reason] = null
+          return run(more, depth + 1)
+        }
+        setPreview(null)
+        setParseError(err)
+      }
+    }
+    void run(params, 0)
+    return () => ctrl.abort()
+    // paramValues의 키만 쓴다. 값이 바뀔 때마다 미리보기를 다시 부르지 않는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedLatex, variable])
+
+  const paramNames = useMemo(() => preview?.params ?? [], [preview])
+
+  // 2) 분석 + 애니메이션 (입력이 바뀌면 자동으로 다시 계산)
+  const request = useMemo(() => {
+    if (!preview) return null
+    const parameters: Parameters = {}
+    for (const name of paramNames) {
+      const v = Number(paramValues[name])
+      if (paramValues[name] === undefined || paramValues[name] === '' || !Number.isFinite(v))
+        return null
+      parameters[name] = v
+    }
+    const t = Number(temperature)
+    if (!Number.isFinite(t)) return null
+    const lo = Number(rangeMin)
+    const hi = Number(rangeMax)
+    const range =
+      rangeMin !== '' && rangeMax !== '' && Number.isFinite(lo) && Number.isFinite(hi)
+        ? { min: lo, max: hi, points: 200 }
+        : undefined
+    return {
+      partition_function: debouncedLatex,
+      temperature_variable: variable,
+      parameters,
+      temperature: t,
+      ...(range ? { temperature_range: range } : {}),
+    }
+  }, [preview, paramNames, paramValues, temperature, rangeMin, rangeMax, debouncedLatex, variable])
+  const debouncedRequest = useDebounced(request, 400)
+
+  useEffect(() => {
+    if (!debouncedRequest) return
+    const ctrl = new AbortController()
+    setLoading(true)
+    analyze(debouncedRequest, ctrl.signal)
+      .then((r) => {
+        setAnalysis(r)
+        setAnalysisError(null)
+      })
+      .catch((e) => {
+        const err = toError(e)
+        if (err) {
+          setAnalysis(null)
+          setAnalysisError(err)
+        }
+      })
+      .finally(() => setLoading(false))
+    // M4는 별개 요청이다. 실패해도 M1~M3 결과는 그대로 보인다.
+    const { partition_function, temperature_variable, parameters, temperature } = debouncedRequest
+    animate({ partition_function, temperature_variable, parameters, temperature }, ctrl.signal)
+      .then((r) => {
+        setAnimation(r)
+        setAnimationKey((k) => k + 1)
+        setAnimationError(null)
+      })
+      .catch((e) => {
+        const err = toError(e)
+        if (err) {
+          setAnimation(null)
+          setAnimationError(err)
+        }
+      })
+    return () => ctrl.abort()
+  }, [debouncedRequest])
+
+  const loadExample = (ex: Example) => {
+    setLatex(ex.latex)
+    setVariable(ex.variable)
+    setParamValues(ex.params)
+    setTemperature(ex.temperature)
+    setRangeMin('')
+    setRangeMax('')
+  }
+
+  const currentT = Number(temperature)
+
   return (
     <main>
-      <h1>ZtoT</h1>
-      <p>분배함수에서 열역학변수까지</p>
-      <SampleChart />
+      <header>
+        <h1>ZtoT</h1>
+        <p className="subtitle">
+          분배함수 Z를 입력하면 F·U·S·Cv와 대표 시스템을 보여 줍니다 (k_B = 1)
+        </p>
+      </header>
+
+      <section className="card">
+        <label className="field">
+          예제
+          <select
+            onChange={(e) => {
+              const ex = EXAMPLES[Number(e.target.value)]
+              if (ex) loadExample(ex)
+            }}
+            defaultValue="0"
+          >
+            {EXAMPLES.map((ex, i) => (
+              <option key={ex.name} value={i}>
+                {ex.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          분배함수 Z (LaTeX)
+          <textarea
+            value={latex}
+            onChange={(e) => setLatex(e.target.value)}
+            rows={2}
+            maxLength={500}
+            spellCheck={false}
+          />
+        </label>
+        <div className="row">
+          <label className="field">
+            온도 변수
+            <select
+              value={variable}
+              onChange={(e) => setVariable(e.target.value as TemperatureVariable)}
+            >
+              <option value="beta">β (= 1/T)</option>
+              <option value="T">T</option>
+            </select>
+          </label>
+          <label className="field">
+            온도 T
+            <input value={temperature} onChange={(e) => setTemperature(e.target.value)} />
+          </label>
+          <label className="field">
+            곡선 T 최소
+            <input
+              value={rangeMin}
+              placeholder={analysis ? String(analysis.meta.temperature_range.min) : '자동'}
+              onChange={(e) => setRangeMin(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            곡선 T 최대
+            <input
+              value={rangeMax}
+              placeholder={analysis ? String(analysis.meta.temperature_range.max) : '자동'}
+              onChange={(e) => setRangeMax(e.target.value)}
+            />
+          </label>
+        </div>
+        {paramNames.length > 0 && (
+          <div className="row">
+            {paramNames.map((name) => (
+              <label className="field" key={name}>
+                {name}
+                <input
+                  value={paramValues[name] ?? ''}
+                  placeholder="값"
+                  onChange={(e) => setParamValues({ ...paramValues, [name]: e.target.value })}
+                />
+              </label>
+            ))}
+          </div>
+        )}
+        <div className="preview">
+          {preview && (
+            <>
+              <Tex latex={`Z = ${preview.latex}`} block />
+            </>
+          )}
+          {parseError && <ErrorBox error={parseError} />}
+        </div>
+      </section>
+
+      {analysisError && !parseError && <ErrorBox error={analysisError} />}
+
+      {analysis && (
+        <section className={loading ? 'card stale' : 'card'}>
+          <h2>열역학량 (T = {temperature})</h2>
+          <div className="grid">
+            {QUANTITIES.map((q) => (
+              <div className="quantity" key={q.key}>
+                <div className="q-head">
+                  <span>{q.label}</span>
+                  <Tex latex={`${q.tex} = ${fmt(analysis.thermodynamics[q.key].value)}`} />
+                </div>
+                <div className="q-expr">
+                  <Tex
+                    latex={`${q.tex} = ${analysis.thermodynamics[q.key].expression_latex}`}
+                    block
+                  />
+                </div>
+                <EChart
+                  height={200}
+                  option={{
+                    grid: { left: 56, right: 16, top: 16, bottom: 36 },
+                    tooltip: { trigger: 'axis' },
+                    xAxis: { type: 'value', name: 'T', min: 'dataMin', max: 'dataMax' },
+                    yAxis: { type: 'value', name: q.unit, scale: true },
+                    series: [
+                      {
+                        type: 'line',
+                        showSymbol: false,
+                        data: analysis.curves.temperature.map((t, i) => [
+                          t,
+                          analysis.curves[q.key][i],
+                        ]),
+                        markLine:
+                          Number.isFinite(currentT) &&
+                          currentT >= analysis.meta.temperature_range.min &&
+                          currentT <= analysis.meta.temperature_range.max
+                            ? {
+                                symbol: 'none',
+                                silent: true,
+                                data: [{ xAxis: currentT }],
+                                label: { formatter: 'T' },
+                              }
+                            : undefined,
+                      },
+                    ],
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+          {analysis.warnings.map((w) => (
+            <p className="warning" key={w.code}>
+              {w.message}
+            </p>
+          ))}
+        </section>
+      )}
+
+      {analysis && (
+        <section className="card">
+          <h2>대표 시스템</h2>
+          <p>
+            인식한 유형: <strong>{describe(analysis.recognition)}</strong>
+          </p>
+          {animationError && <ErrorBox error={animationError} />}
+          {animation && (
+            <AnimationView key={animationKey} data={animation} recognition={analysis.recognition} />
+          )}
+        </section>
+      )}
     </main>
   )
+}
+
+function describe(rec: AnalysisResponse['recognition']): string {
+  switch (rec.type) {
+    case 'A':
+      return `A — 에너지 준위 ${rec.inferred.levels.length}개`
+    case 'B':
+      return `B — 이차 자유도 f = ${rec.inferred.degrees_of_freedom}`
+    case 'C': {
+      const s = rec.inferred.single_particle
+      const single =
+        s.type === 'A'
+          ? `준위 ${s.inferred.levels.length}개`
+          : s.type === 'B'
+            ? `이차 자유도 f = ${s.inferred.degrees_of_freedom}`
+            : '추론 불가'
+      return `C — 독립 입자 ${rec.inferred.particle_count}개 (단일 입자: ${single})`
+    }
+    default:
+      return '추론할 수 없음'
+  }
 }
