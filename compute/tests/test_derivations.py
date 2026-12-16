@@ -1,9 +1,11 @@
 import math
 
+import pytest
 from fastapi.testclient import TestClient
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from app import checks
 from app.main import app
 
 client = TestClient(app)
@@ -169,3 +171,59 @@ def test_entropy_shown_as_beta_u_plus_ln_z() -> None:
         r"\frac{\beta \epsilon}{e^{\beta \epsilon} + 1}"
         r" + \log{\left(1 + e^{- \beta \epsilon} \right)}"
     )
+
+
+EXAMPLES = [
+    (r"1 + e^{-\beta \epsilon}", {"epsilon": 1}),
+    (r"\frac{1}{2\sinh(\beta\hbar\omega/2)}", {"hbar": 1, "omega": 1}),
+    (
+        r"\frac{V^N}{N!} \left(\frac{2\pi m}{\beta h^2}\right)^{3N/2}",
+        {"V": 1, "N": 50, "m": 1, "h": 1},
+    ),
+    (r"(2\cosh(\beta\mu B))^N", {"mu": 1, "B": 1, "N": 20}),
+    (r"\left(\frac{1}{2\sinh(\beta\epsilon/2)}\right)^{3N}", {"epsilon": 1, "N": 10}),
+    (r"(2\cosh(\beta J))^N + (2\sinh(\beta J))^N", {"J": 1, "N": 8}),
+    (r"\sum_{n=0}^{\infty} e^{-\beta\hbar\omega(n+1/2)}", {"hbar": 1, "omega": 1}),
+]
+
+
+def checks_by_code(latex: str, params: dict) -> dict:
+    return {c["code"]: c for c in post(latex, params).json()["checks"]}
+
+
+@pytest.mark.parametrize(("latex", "params"), EXAMPLES)
+def test_examples_pass_all_checks(latex: str, params: dict) -> None:
+    checks = checks_by_code(latex, params)
+    assert len(checks) == 6
+    assert all(c["status"] != "fail" for c in checks.values()), checks
+
+
+def test_two_level_low_t_entropy() -> None:
+    check = checks_by_code(r"1 + e^{-\beta \epsilon}", {"epsilon": 1})["low-t-entropy"]
+    assert check["status"] == "pass"
+    assert "기대값 0" in check["detail"]
+
+
+def test_ideal_gas_equipartition() -> None:
+    latex, params = EXAMPLES[2]
+    check = checks_by_code(latex, params)["high-t-equipartition"]
+    assert check["status"] == "pass"
+    assert "기대값 75" in check["detail"]
+
+
+def test_negative_cv_fails() -> None:
+    curves = {
+        "temperature": [1.0, 2.0, 3.0],
+        "f": [0.0, -1.0, -2.0],
+        "u": [0.0, 1.0, 2.0],
+        "s": [1.0, 1.0, 1.0],
+        "cv": [1.0, -0.5, 1.0],
+    }
+    rec = {"type": "none", "inferred": None, "notice": None}
+    result = {c["code"]: c for c in checks.run_checks(curves, rec, lambda t: {})}
+    assert result["cv-nonnegative"]["status"] == "fail"
+    assert "T = 2" in result["cv-nonnegative"]["detail"]
+    # 평가 함수가 실패하는 점검은 skip이 되고, 나머지는 그대로 판정된다.
+    assert result["cv-matches-du-dt"]["status"] == "skip"
+    assert result["u-increasing"]["status"] == "pass"
+    assert result["low-t-entropy"]["status"] == "skip"
