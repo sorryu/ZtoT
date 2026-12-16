@@ -229,7 +229,7 @@ async fn animations(compute: web::Data<Compute>, body: web::Bytes) -> HttpRespon
     // 계 추론(compute의 `model`)이 특정 계를 골랐으면 그 계로 시뮬레이션한다.
     let inferred = &derived["model"];
     let params = &inferred["parameters"];
-    let count = params["N"].as_u64();
+    let count = as_count(&params["N"]);
     let special: Option<Box<dyn FnOnce() -> sampler::Animation + Send>> = match inferred["id"]
         .as_str()
     {
@@ -300,7 +300,7 @@ async fn animations(compute: web::Data<Compute>, body: web::Bytes) -> HttpRespon
             }
         },
         Some("C") => {
-            let count = rec["inferred"]["particle_count"].as_u64().unwrap_or(0);
+            let count = as_count(&rec["inferred"]["particle_count"]).unwrap_or(0);
             if count > sampler::MAX_PARTICLES {
                 return unavailable("입자 수가 한도(10,000)를 넘었습니다", warnings);
             }
@@ -324,6 +324,16 @@ async fn animations(compute: web::Data<Compute>, body: web::Bytes) -> HttpRespon
         return internal();
     };
     respond(anim, warnings, meta)
+}
+
+/// 입자 수. u64를 넘는 수(예: 6.022e23)는 JSON에서 실수로 읽히므로 u64::MAX로 포화시켜
+/// 한도 검사에 걸리게 한다.
+fn as_count(v: &Value) -> Option<u64> {
+    v.as_u64().or_else(|| {
+        v.as_f64()
+            .filter(|x| x.is_finite() && *x >= 0.0 && x.fract() == 0.0)
+            .map(|x| x as u64)
+    })
 }
 
 fn respond(anim: sampler::Animation, mut warnings: Vec<Value>, meta: Value) -> HttpResponse {
@@ -369,4 +379,17 @@ fn single_model(rec: &Value) -> Option<Single> {
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.service(parse).service(analyses).service(animations);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn huge_particle_count_saturates() {
+        let v: Value = serde_json::from_str("602200000000000000000000").unwrap();
+        assert_eq!(as_count(&v), Some(u64::MAX));
+        assert_eq!(as_count(&serde_json::json!(50)), Some(50));
+        assert_eq!(as_count(&serde_json::json!(1.5)), None);
+    }
 }

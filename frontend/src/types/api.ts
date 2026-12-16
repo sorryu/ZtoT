@@ -38,6 +38,8 @@ export type QuantityKey = 'f' | 'u' | 's' | 'cv'
 export interface ThermodynamicValue {
   expression_latex: string
   value: number
+  /** 입자 수 N을 인식한 경우(유형 C) 값/N */
+  per_particle?: number
   method: string
 }
 
