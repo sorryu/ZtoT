@@ -60,6 +60,10 @@ export function analyze(req: AnalysisRequest, signal?: AbortSignal) {
   return post<AnalysisResponse>('/analyses', req, signal)
 }
 
-export function animate(req: Omit<AnalysisRequest, 'temperature_range'>, signal?: AbortSignal) {
-  return post<AnimationResponse>('/animations', { ...req, frame_count: 200, seed: 42 }, signal)
+export function animate(
+  req: Omit<AnalysisRequest, 'temperature_range'>,
+  signal?: AbortSignal,
+  seed = 42,
+) {
+  return post<AnimationResponse>('/animations', { ...req, frame_count: 200, seed }, signal)
 }
