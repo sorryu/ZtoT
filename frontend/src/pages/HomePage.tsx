@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import AnimationView from '../components/AnimationView.tsx'
 import EChart from '../components/EChart.tsx'
+import NumberField from '../components/NumberField.tsx'
 import Tex from '../components/Tex.tsx'
 import { ApiError, analyze, animate, infer, parse } from '../services/api.ts'
 import type {
@@ -79,6 +80,9 @@ const QUANTITIES: { key: QuantityKey; label: string; tex: string; unit: string }
   { key: 's', label: '엔트로피', tex: 'S', unit: '무차원' },
   { key: 'cv', label: '열용량', tex: 'C_V', unit: '무차원' },
 ]
+
+// 개수를 뜻하는 파라미터(N, N_A, n …). 슬라이더가 정수로만 움직인다.
+const COUNT_NAME = /^[Nn](_.*)?$/
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value)
@@ -357,10 +361,20 @@ export default function HomePage() {
               <option value="T">T</option>
             </select>
           </label>
-          <label className="field">
-            온도 T
-            <input value={temperature} onChange={(e) => setTemperature(e.target.value)} />
-          </label>
+          <NumberField
+            label="온도 T"
+            value={temperature}
+            onChange={setTemperature}
+            scale={
+              analysis
+                ? {
+                    kind: 'linear',
+                    min: analysis.meta.temperature_range.min,
+                    max: analysis.meta.temperature_range.max,
+                  }
+                : null
+            }
+          />
           <label className="field">
             곡선 T 최소
             <input
@@ -381,14 +395,14 @@ export default function HomePage() {
         {paramNames.length > 0 && (
           <div className="row">
             {paramNames.map((name) => (
-              <label className="field" key={name}>
-                {name}
-                <input
-                  value={paramValues[name] ?? ''}
-                  placeholder="값"
-                  onChange={(e) => setParamValues({ ...paramValues, [name]: e.target.value })}
-                />
-              </label>
+              <NumberField
+                key={name}
+                label={name}
+                value={paramValues[name] ?? ''}
+                placeholder="값"
+                onChange={(v) => setParamValues((prev) => ({ ...prev, [name]: v }))}
+                scale={{ kind: 'auto', integer: COUNT_NAME.test(name) }}
+              />
             ))}
           </div>
         )}
