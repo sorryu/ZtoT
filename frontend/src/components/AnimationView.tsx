@@ -7,6 +7,9 @@ const MAX_LADDER = 10
 // 총 에너지 분포: 한 번에 더 받는 표본 수(API의 frame_count 한도)와 모을 수 있는 최대 표본 수
 const MORE_BATCH = 200
 const MAX_ENERGY_SAMPLES = 10_000
+// 더 받은 표본을 분포에 한꺼번에 넣지 않고 이 시간에 걸쳐 조금씩 쌓는다(쌓이는 모습을 보이려고).
+const FILL_MS = 3000
+const FILL_TICK_MS = 50
 
 /** 표본 수에 맞춘 막대 수: 2√n을 30~100 사이로 둔다. */
 function binCount(n: number): number {
@@ -42,8 +45,21 @@ export default function AnimationView({
   const [batches, setBatches] = useState(0)
   const [moreLoading, setMoreLoading] = useState(false)
   const [moreError, setMoreError] = useState<string | null>(null)
+  // 더 받은 표본 중 분포에 넣은 개수(앞에서부터). target까지 step씩 늘린다.
+  const [filled, setFilled] = useState(0)
+  const [fill, setFill] = useState<{ target: number; step: number } | null>(null)
 
   if (index > seenMax) setSeenMax(index)
+  const shown = Math.min(frames.length, Math.max(seenMax + 1, filled))
+  if (fill && filled >= fill.target) setFill(null)
+
+  useEffect(() => {
+    if (!fill) return
+    const id = setInterval(() => {
+      setFilled((f) => Math.min(fill.target, f + fill.step))
+    }, FILL_TICK_MS)
+    return () => clearInterval(id)
+  }, [fill])
 
   const loadMore = async (count: number) => {
     if (!fetchMore) return
@@ -56,7 +72,14 @@ export default function AnimationView({
       const got = await Promise.all(seeds.map((s) => fetchMore(s)))
       const added = got.flat()
       setFrames((fs) => [...fs, ...added])
-      setSeenMax(frames.length + added.length - 1)
+      setFilled(shown)
+      setFill({
+        target: frames.length + added.length,
+        step: Math.max(
+          1,
+          Math.ceil((frames.length + added.length - shown) / (FILL_MS / FILL_TICK_MS)),
+        ),
+      })
       setBatches((b) => b + n)
     } catch {
       setMoreError('표본을 더 받지 못했습니다')
@@ -127,7 +150,7 @@ export default function AnimationView({
         }
       }
       case 'energy': {
-        const seen = frames.slice(0, seenMax + 1).map((f) => f.energy)
+        const seen = frames.slice(0, shown).map((f) => f.energy)
         const all = frames.map((f) => f.energy)
         const lo = Math.min(...all)
         const hi = Math.max(...all)
@@ -149,7 +172,7 @@ export default function AnimationView({
       default:
         return {}
     }
-  }, [animation.kind, frame, frames, seenMax, levels])
+  }, [animation.kind, frame, frames, shown, levels])
 
   if (!animation.available) {
     return <p className="notice">{animation.reason}</p>
@@ -204,18 +227,18 @@ export default function AnimationView({
       {animation.kind === 'energy' && fetchMore && (
         <div className="controls">
           <span>
-            분포에 쌓인 표본 {seenMax + 1}/{frames.length}개
+            분포에 쌓인 표본 {shown.toLocaleString()}/{frames.length.toLocaleString()}개
           </span>
           <button
             type="button"
-            disabled={moreLoading || frames.length >= MAX_ENERGY_SAMPLES}
+            disabled={moreLoading || fill !== null || frames.length >= MAX_ENERGY_SAMPLES}
             onClick={() => loadMore(MORE_BATCH)}
           >
             표본 {MORE_BATCH}개 더
           </button>
           <button
             type="button"
-            disabled={moreLoading || frames.length >= MAX_ENERGY_SAMPLES}
+            disabled={moreLoading || fill !== null || frames.length >= MAX_ENERGY_SAMPLES}
             onClick={() => loadMore(MORE_BATCH * 10)}
           >
             표본 {(MORE_BATCH * 10).toLocaleString()}개 더
