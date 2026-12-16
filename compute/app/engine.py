@@ -314,16 +314,37 @@ def _param_subs(parameters: dict, used: list[str]) -> dict:
 
 
 def _simplify(expr: sp.Expr) -> sp.Expr:
+    """정리한 꼴 몇 가지 중 LaTeX가 가장 짧은 것을 고른다. 큰 식은 시간이 걸려 그대로 둔다."""
     if sp.count_ops(expr) > 80:
         return expr
     try:
-        return sp.simplify(expr)
+        s = sp.simplify(expr)
+        combined = sp.logcombine(s, force=True)
+        candidates = [expr, s, sp.factor(s), combined]
+        if combined != s:
+            candidates.append(sp.simplify(combined))
     except Exception:
         return expr
+    return min(candidates, key=lambda e: len(sp.latex(e)))
+
+
+def _display_forms(ln_z: sp.Expr, u: sp.Expr, cv: sp.Expr) -> dict[str, sp.Expr]:
+    """표시용 식. 정리한 ln Z·U로 F = −ln Z/β, S = βU + ln Z를 조립해, S를 통째로 정리할 때
+    생기는 `log((e^{βε}+1)e^{−βε})` 같은 꼴을 피한다. Cv는 정리한 U를 미분한 꼴도 후보로 둔다."""
+    ln_z_d = _simplify(ln_z)
+    u_d = _simplify(u)
+    cv_candidates = [_simplify(cv)]
+    if u_d is not u:
+        cv_candidates.append(_simplify(-(BETA**2) * sp.diff(u_d, BETA)))
+    return {
+        "f": _simplify(-ln_z_d / BETA),
+        "u": u_d,
+        "s": _simplify(BETA * u_d + ln_z_d),
+        "cv": min(cv_candidates, key=lambda e: len(sp.latex(e))),
+    }
 
 
 def _display(expr: sp.Expr, temp_name: str) -> str:
-    expr = _simplify(expr)
     if temp_name == "T":
         expr = expr.subs(BETA, 1 / sp.Symbol("T"))
     else:
@@ -387,9 +408,10 @@ def derive(
         for key in ("f", "u", "s", "cv"):
             curves[key].append(point[key])
 
+    shown = _display_forms(ln_z, u, cv)
     thermodynamics = {
         key: {
-            "expression_latex": _display(exprs[key], parsed["temp_name"]),
+            "expression_latex": _display(shown[key], parsed["temp_name"]),
             "value": values[key],
             "method": "symbolic",
         }
