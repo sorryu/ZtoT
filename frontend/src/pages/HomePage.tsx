@@ -113,6 +113,27 @@ function toError(e: unknown): ApiErrorBody['error'] | null {
   return { code: 'client-error', message: String(e) }
 }
 
+/**
+ * 곡선의 최댓값이 양 끝점이 아닌 안쪽에 있으면 그 점. 상수 곡선의 반올림 흔들림에 찍히지 않도록
+ * 최댓값이 양 끝값보다 곡선 폭(최대 − 최소)의 1% 이상 커야 봉우리로 본다.
+ */
+function interiorMax(xs: number[], ys: number[]): { t: number; y: number } | null {
+  if (ys.length < 3) return null
+  let i = 0
+  let lo = Infinity
+  for (let k = 0; k < ys.length; k++) {
+    if (!Number.isFinite(ys[k])) return null
+    if (ys[k] > ys[i]) i = k
+    lo = Math.min(lo, ys[k])
+  }
+  const width = ys[i] - lo
+  // 폭이 값 크기의 1e-6보다 작으면 사실상 상수 곡선이다.
+  if (i === 0 || i === ys.length - 1 || width <= 1e-6 * Math.abs(ys[i])) return null
+  const margin = 0.01 * width
+  if (ys[i] - ys[0] < margin || ys[i] - ys[ys.length - 1] < margin) return null
+  return { t: xs[i], y: ys[i] }
+}
+
 function fmt(x: number): string {
   return Math.abs(x) >= 1e5 || (x !== 0 && Math.abs(x) < 1e-4) ? x.toExponential(5) : x.toFixed(6)
 }
@@ -449,6 +470,21 @@ export default function HomePage() {
                                 label: { formatter: 'T' },
                               }
                             : undefined,
+                        markPoint: (() => {
+                          if (q.key !== 'cv') return undefined
+                          const peak = interiorMax(analysis.curves.temperature, analysis.curves.cv)
+                          if (!peak) return undefined
+                          return {
+                            symbolSize: 10,
+                            symbol: 'circle',
+                            data: [{ coord: [peak.t, peak.y] }],
+                            label: {
+                              position: 'right',
+                              fontSize: 11,
+                              formatter: `최대 C_V = ${peak.y.toPrecision(4)}, T = ${peak.t.toPrecision(3)}`,
+                            },
+                          }
+                        })(),
                       },
                     ],
                   }}
