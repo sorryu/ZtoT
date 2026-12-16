@@ -12,3 +12,5 @@ antlr4-python3-runtime==4.11.1
 # 테스트 (pytest는 본문 지정, httpx는 FastAPI TestClient 요구)
 pytest
 httpx
+# 식 트리 스키마(schema/expr.schema.json) 검증
+jsonschema
