@@ -466,7 +466,24 @@ export default function HomePage() {
           )}
           {animationError && <ErrorBox error={animationError} />}
           {animation && (
-            <AnimationView key={animationKey} data={animation} recognition={analysis.recognition} />
+            <AnimationView
+              key={animationKey}
+              data={animation}
+              recognition={analysis.recognition}
+              fetchMore={
+                debouncedRequest
+                  ? (seed) => {
+                      const { partition_function, temperature_variable, parameters, temperature } =
+                        debouncedRequest
+                      return animate(
+                        { partition_function, temperature_variable, parameters, temperature },
+                        undefined,
+                        seed,
+                      ).then((r) => r.animation.frames)
+                    }
+                  : undefined
+              }
+            />
           )}
         </section>
       )}
