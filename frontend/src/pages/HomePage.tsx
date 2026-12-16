@@ -176,12 +176,12 @@ export default function HomePage() {
     const parameters: Parameters = {}
     for (const name of paramNames) {
       const v = Number(paramValues[name])
-      if (paramValues[name] === undefined || paramValues[name] === '' || !Number.isFinite(v))
+      if (paramValues[name] === undefined || paramValues[name].trim() === '' || !Number.isFinite(v))
         return null
       parameters[name] = v
     }
     const t = Number(temperature)
-    if (!Number.isFinite(t)) return null
+    if (temperature.trim() === '' || !Number.isFinite(t)) return null
     const lo = Number(rangeMin)
     const hi = Number(rangeMax)
     const range =
@@ -197,6 +197,17 @@ export default function HomePage() {
     }
   }, [preview, paramNames, paramValues, temperature, rangeMin, rangeMax, debouncedLatex, variable])
   const debouncedRequest = useDebounced(request, 400)
+  // 값이 비었거나 숫자가 아닌 입력칸. 이때는 계산 요청이 나가지 않으므로 이전 결과를 숨기고 알린다.
+  const missing = useMemo(() => {
+    if (!preview) return []
+    const bad = paramNames.filter((n) => {
+      const raw = paramValues[n]
+      return raw === undefined || raw.trim() === '' || !Number.isFinite(Number(raw))
+    })
+    if (temperature.trim() === '' || !Number.isFinite(Number(temperature))) bad.push('온도 T')
+    return bad
+  }, [preview, paramNames, paramValues, temperature])
+  const showResult = request !== null
 
   useEffect(() => {
     if (!debouncedRequest) return
@@ -388,12 +399,15 @@ export default function HomePage() {
             </>
           )}
           {parseError && <ErrorBox error={parseError} />}
+          {missing.length > 0 && (
+            <p className="warning">값을 넣으면 계산합니다: {missing.join(', ')}</p>
+          )}
         </div>
       </section>
 
-      {analysisError && !parseError && <ErrorBox error={analysisError} />}
+      {showResult && analysisError && <ErrorBox error={analysisError} />}
 
-      {analysis && (
+      {showResult && analysis && (
         <section className={loading ? 'card stale' : 'card'}>
           <h2>열역학량 (T = {temperature})</h2>
           <div className="grid">
@@ -450,7 +464,7 @@ export default function HomePage() {
         </section>
       )}
 
-      {analysis && (
+      {showResult && analysis && (
         <section className="card">
           <h2>대표 시스템</h2>
           <p>
