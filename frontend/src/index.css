@@ -197,6 +197,12 @@ input[type='range'] {
   cursor: pointer;
 }
 
+.assumption {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 12px 0 4px;
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;
