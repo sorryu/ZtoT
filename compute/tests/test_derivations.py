@@ -147,3 +147,25 @@ def test_two_level_matches_closed_form(eps: float, t: float) -> None:
     # S = (U − F)/T
     s = (th["u"]["value"] - th["f"]["value"]) / t
     assert math.isclose(th["s"]["value"], s, rel_tol=1e-6, abs_tol=1e-9)
+
+
+def test_displayed_expressions_match_values() -> None:
+    # 표시용 식은 따로 정리해 조립하므로, 그 식에 값을 넣으면 계산한 값과 같아야 한다.
+    from sympy.parsing.latex import parse_latex
+
+    r = post(r"(2\cosh(\beta\mu B))^N", {"mu": 1.0, "B": 0.5, "N": 3}, temperature=2.0)
+    th = r.json()["thermodynamics"]
+    subs = {"beta": 0.5, "mu": 1.0, "B": 0.5, "N": 3}
+    for key in ("f", "u", "s", "cv"):
+        expr = parse_latex(th[key]["expression_latex"].replace(r"\log", r"\ln"))
+        value = float(expr.subs({s: subs[s.name] for s in expr.free_symbols}).evalf())
+        assert math.isclose(value, th[key]["value"], rel_tol=1e-9), key
+
+
+def test_entropy_shown_as_beta_u_plus_ln_z() -> None:
+    # 통째로 정리하면 log((e^{βε}+1)e^{-βε}) 꼴이 나왔다. S = βU + ln Z로 조립해 보여 준다.
+    th = post(r"1 + e^{-\beta \epsilon}", {"epsilon": 1.0}).json()["thermodynamics"]
+    assert th["s"]["expression_latex"] == (
+        r"\frac{\beta \epsilon}{e^{\beta \epsilon} + 1}"
+        r" + \log{\left(1 + e^{- \beta \epsilon} \right)}"
+    )
