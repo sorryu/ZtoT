@@ -456,6 +456,11 @@ export default function HomePage() {
               </div>
             ))}
           </div>
+          <p className="assumption">
+            가정: 정준 앙상블 · <Tex latex="k_B = 1" /> · 에너지 원점과 겹침수는 입력한 Z 그대로 ·{' '}
+            <Tex latex="U = -\partial \ln Z / \partial \beta" />, <Tex latex="F = -\ln Z / \beta" />
+            , <Tex latex="S = \beta (U - F)" />, <Tex latex="C_V = \partial U / \partial T" />
+          </p>
           {analysis.warnings.map((w) => (
             <p className="warning" key={w.code}>
               {w.message}
