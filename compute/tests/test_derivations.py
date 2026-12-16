@@ -227,3 +227,32 @@ def test_negative_cv_fails() -> None:
     assert result["cv-matches-du-dt"]["status"] == "skip"
     assert result["u-increasing"]["status"] == "pass"
     assert result["low-t-entropy"]["status"] == "skip"
+
+
+IDEAL_GAS = r"\frac{V^N}{N!} \left(\frac{2\pi m}{\beta h^2}\right)^{3N/2}"
+
+
+def test_macroscopic_n_matches_sackur_tetrode() -> None:
+    # N = 아보가드로 수에서도 N!을 정확히 계산하지 않고(ln Γ) 빨리 끝나야 한다.
+    import time
+
+    n, t, m, h = 6.022e23, 1.0, 1.0, 1.0
+    params = {"V": 2 * n, "N": n, "m": m, "h": h}  # 밀도 N/V = 1/2로 고정
+    start = time.perf_counter()
+    r = post(IDEAL_GAS, params, temperature=t)
+    elapsed = time.perf_counter() - start
+    assert r.status_code == 200
+    assert elapsed < 2.0
+    s = r.json()["thermodynamics"]["s"]
+    lam = h / math.sqrt(2 * math.pi * m * t)
+    expected = math.log(2 / lam**3) + 2.5  # ln(V/(Nλ³)) + 5/2
+    assert math.isclose(s["per_particle"], expected, rel_tol=1e-9)
+    assert math.isclose(s["value"] / n, expected, rel_tol=1e-9)
+
+
+def test_per_particle_only_for_particle_count() -> None:
+    th = post(IDEAL_GAS, {"V": 1, "N": 50, "m": 1, "h": 1}).json()["thermodynamics"]
+    assert math.isclose(th["cv"]["per_particle"], 1.5, rel_tol=1e-12)
+    assert math.isclose(th["u"]["per_particle"] * 50, th["u"]["value"], rel_tol=1e-12)
+    th = post(r"1 + e^{-\beta \epsilon}", {"epsilon": 1.0}).json()["thermodynamics"]
+    assert "per_particle" not in th["u"]

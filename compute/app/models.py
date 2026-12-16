@@ -115,7 +115,9 @@ def _hard_spheres(z: sp.Expr, subs: dict) -> dict | None:
         return None
     n = int(n)
 
-    fu = sp.lambdify(BETA, -sp.diff(sp.log(z.subs(subs)), BETA), "mpmath")
+    # 먼저 ln을 펼쳐 미분해 ln N! 항을 없앤다. 큰 N에서 N!을 정확히 계산하지 않게 한다.
+    ln_z = sp.expand_log(sp.log(z), force=True)
+    fu = sp.lambdify(BETA, -sp.diff(ln_z, BETA).subs(subs), "mpmath")
     u1, u2, u_half = (float(fu(beta)) for beta in (1.0, 2.0, 0.5))
     kinetic = 2 * (u1 - u2)  # fN/2
     shift = u1 - kinetic  # 위치에너지(상수)
