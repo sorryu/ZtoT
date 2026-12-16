@@ -83,7 +83,16 @@ export interface AnalysisResponse {
   recognition: Recognition
   model: InferredModel
   warnings: Warning[]
+  /** 열역학 일관성·극한 자동 점검. 옛 서버 응답에는 없을 수 있다. */
+  checks?: Check[]
   meta: { temperature_range: TemperatureRange; app_version: string }
+}
+
+export interface Check {
+  code: string
+  label: string
+  status: 'pass' | 'fail' | 'skip'
+  detail: string
 }
 
 export interface Frame {
