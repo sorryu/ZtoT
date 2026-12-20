@@ -1,0 +1,64 @@
+cabal-version: 3.0
+name:          ztot-symbolic
+version:       0.1.0
+synopsis:      ZtoT 기호 연산 모듈 (내부 REST 서비스)
+description:
+  식 트리(schema/expr.schema.json)를 받아 기호 연산을 하는 내부 서비스.
+  Rust 서버·Python compute와 같은 컨테이너의 127.0.0.1에만 연다.
+
+license:       MIT
+build-type:    Simple
+tested-with:   GHC ==9.10.3
+
+common shared
+  default-language:   GHC2021
+  default-extensions:
+    LambdaCase
+    OverloadedStrings
+
+  ghc-options:
+    -Wall -Wcompat -Widentities -Wincomplete-record-updates
+    -Wincomplete-uni-patterns -Wredundant-constraints
+
+library
+  import:          shared
+  hs-source-dirs:  src
+  exposed-modules:
+    Expr
+    Json
+    Server
+
+  build-depends:
+    , aeson       >=2.2 && <2.3
+    , base        >=4.20 && <4.21
+    , bytestring  >=0.12 && <0.13
+    , http-types  >=0.12 && <0.13
+    , text        >=2.1 && <2.2
+    , wai         >=3.2.4 && <3.3
+    , warp        >=3.4 && <3.5
+
+executable ztot-symbolic
+  import:         shared
+  hs-source-dirs: app
+  main-is:        Main.hs
+  ghc-options:    -threaded -rtsopts "-with-rtsopts=-N"
+  build-depends:
+    , base
+    , warp
+    , ztot-symbolic
+
+test-suite spec
+  import:         shared
+  type:           exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is:        Spec.hs
+  build-depends:
+    , aeson
+    , base
+    , bytestring
+    , hspec       >=2.11 && <2.12
+    , http-types
+    , QuickCheck  >=2.15 && <2.17
+    , text
+    , wai
+    , ztot-symbolic

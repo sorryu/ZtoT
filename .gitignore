@@ -6,6 +6,9 @@
 # Rust
 target/
 
+# Haskell
+dist-newstyle/
+
 # Python
 __pycache__/
 *.py[cod]
