@@ -1,7 +1,8 @@
 """Haskell 기호 미분(symbolic `/internal/v1/derive`)과 골든 대조.
 
-골든의 예제마다 compute가 닫은 ln Z를 symbolic에 보내고, 돌아온 F·U·S·Cv 식 트리를
-`from_tree` → mpmath로 골든 곡선의 온도 격자에서 평가해 골든 값과 상대 1e-12 안에서 같은지 본다.
+골든의 예제마다 compute가 닫은 ln Z를 symbolic에 보내고, 돌아온 F·U·S·Cv 식 트리와
+표시용 식 트리(`display`)를 `from_tree` → mpmath로 골든 곡선의 온도 격자에서 평가해
+골든 값과 상대 1e-12 안에서 같은지 본다.
 symbolic이 떠 있지 않으면 건너뛴다. 주소는 `SYMBOLIC_URL`(기본 `http://127.0.0.1:8002`).
 """
 
@@ -47,8 +48,9 @@ def _ln_z(inp: dict) -> tuple[sp.Expr, dict]:
     return sp.expand_log(sp.log(z), force=True), parsed
 
 
+@pytest.mark.parametrize("which", ["derived", "display"])
 @pytest.mark.parametrize("path", CASES, ids=[p.stem for p in CASES])
-def test_haskell_derivatives_match_golden(path: Path) -> None:
+def test_haskell_derivatives_match_golden(path: Path, which: str) -> None:
     golden = json.loads(path.read_text())
     inp = golden["input"]
     ln_z, parsed = _ln_z(inp)
@@ -58,10 +60,11 @@ def test_haskell_derivatives_match_golden(path: Path) -> None:
     res = httpx.post(f"{URL}/internal/v1/derive", json={"ln_z": tree}, timeout=10.0)
     assert res.status_code == 200, res.text
     body = res.json()
+    trees = body if which == "derived" else body["display"]
 
     funcs = {
         k: sp.lambdify(
-            engine.BETA, engine.numeric_subs(exprtree.from_tree(body[k]), subs), modules="mpmath"
+            engine.BETA, engine.numeric_subs(exprtree.from_tree(trees[k]), subs), modules="mpmath"
         )
         for k in KEYS
     }
