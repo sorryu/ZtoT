@@ -14,7 +14,7 @@ import sympy as sp
 from sympy.core.function import AppliedUndef
 from sympy.parsing.latex import parse_latex
 
-from . import checks, exprtree, models
+from . import checks, exprtree, models, symbolic
 from .errors import ApiError
 
 MAX_LATEX_LENGTH = 500
@@ -388,15 +388,21 @@ def derive(
     z_closed = _close_sums(z)
     ln_z = sp.expand_log(sp.log(z_closed), force=True)
 
-    try:
-        u = -sp.diff(ln_z, BETA)
-        f = -ln_z / BETA
-        s = BETA * (u - f)
-        cv = -(BETA**2) * sp.diff(u, BETA)
-    except Exception as exc:
-        raise ApiError("unsupported-derivation", "기호 미분을 할 수 없습니다.") from exc
+    # SYMBOLIC_URL이 있으면 미분·표시용 식을 Haskell symbolic에 맡기고, 안 되면 SymPy로 한다.
+    remote = symbolic.derive(ln_z, parsed["temp_name"])
+    if remote is not None:
+        exprs, shown_latex = remote
+    else:
+        try:
+            u = -sp.diff(ln_z, BETA)
+            f = -ln_z / BETA
+            s = BETA * (u - f)
+            cv = -(BETA**2) * sp.diff(u, BETA)
+        except Exception as exc:
+            raise ApiError("unsupported-derivation", "기호 미분을 할 수 없습니다.") from exc
+        exprs = {"f": f, "u": u, "s": s, "cv": cv}
+        shown_latex = None
 
-    exprs = {"f": f, "u": u, "s": s, "cv": cv}
     numeric = {k: numeric_subs(v, subs) for k, v in exprs.items()}
     funcs = {k: sp.lambdify(BETA, v, modules="mpmath") for k, v in numeric.items()}
     z_num = sp.lambdify(BETA, numeric_subs(z_closed, subs), modules="mpmath")
@@ -428,10 +434,12 @@ def derive(
         for key in ("f", "u", "s", "cv"):
             curves[key].append(point[key])
 
-    shown = _display_forms(ln_z, u, cv)
+    if shown_latex is None:
+        shown = _display_forms(ln_z, exprs["u"], exprs["cv"])
+        shown_latex = {k: _display(v, parsed["temp_name"]) for k, v in shown.items()}
     thermodynamics = {
         key: {
-            "expression_latex": _display(shown[key], parsed["temp_name"]),
+            "expression_latex": shown_latex[key],
             "value": values[key],
             "method": "symbolic",
         }
