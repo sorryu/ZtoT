@@ -19,12 +19,14 @@ import Network.HTTP.Types
 import Network.Wai
 import Network.Wai.Internal (ResponseReceived (..))
 import Server (app, maxBodyBytes, parseAddr)
+import SimplifySpec qualified
 import Test.Hspec
 import Test.QuickCheck hiding (Fn)
 
 main :: IO ()
 main = hspec $ do
   DiffSpec.spec
+  SimplifySpec.spec
 
   describe "식 트리 JSON" $ do
     it "임의 식이 인코딩 → 디코딩 후 같다" $
@@ -98,6 +100,23 @@ main = hspec $ do
       st `shouldBe` 200
       let keys = parseMaybe (withObject "derived" $ \o -> mapM (\k -> o .: k :: Parser Expr) ["f", "u", "s", "cv"]) =<< decode body
       fmap length keys `shouldBe` Just 4
+
+    it "derive: 표시용 식 트리(display)와 LaTeX(display_latex), T면 β = 1/T" $ do
+      let lnZ = Fn Log (Add [Num 1, Fn Exp (Mul [Num (-1), Sym "beta", Sym "epsilon"])])
+          req temp = encode (object ["ln_z" .= lnZ, "temperature_variable" .= (temp :: T.Text)])
+          field k = parseMaybe (withObject "derived" $ \o -> o .: k >>= withObject "four" (.: "u"))
+      (st, body) <- call methodPost ["internal", "v1", "derive"] (req "beta")
+      st `shouldBe` 200
+      (field "display" =<< decode body :: Maybe Expr) `shouldSatisfy` (/= Nothing)
+      (field "display_latex" =<< decode body :: Maybe T.Text)
+        `shouldBe` Just "\\frac{\\epsilon}{e^{\\beta \\epsilon} + 1}"
+      (_, bodyT) <- call methodPost ["internal", "v1", "derive"] (req "T")
+      (field "display_latex" =<< decode bodyT :: Maybe T.Text)
+        `shouldBe` Just "\\frac{\\epsilon}{e^{\\frac{\\epsilon}{T}} + 1}"
+
+    it "derive: temperature_variable이 beta·T가 아니면 400" $ do
+      (st, _) <- call methodPost ["internal", "v1", "derive"] (encode (object ["ln_z" .= x', "temperature_variable" .= ("t" :: T.Text)]))
+      st `shouldBe` 400
 
     it "derive: ln_z가 없거나 다른 필드가 있으면 400" $ do
       (st1, _) <- call methodPost ["internal", "v1", "derive"] (encode (object ["x" .= x']))
