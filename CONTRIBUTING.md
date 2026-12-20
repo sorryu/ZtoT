@@ -69,12 +69,15 @@ GitHub Flow 기준. `main`이 곧 배포본이다.
 <type>: <변경 요약>
 
 (선택) 본문 — 왜 바꿨는지
+
+Co-Authored-By: <에이전트 이름> <이메일>
 ```
 
 - `<type>`은 2번 브랜치 type 표와 같은 값을 쓴다 (`feat` `fix` `design` `refactor` `docs` `chore`).
 - 한 커밋은 하나의 논리적 변경.
 - 제목 50자 내외, 명령형.
 - 비밀키·`.env`는 커밋하지 않는다(6번).
+- **AI 에이전트(Claude·Codex 등)가 만든 커밋에는 마지막 줄에 `Co-Authored-By:`로 그 에이전트를 반드시 적는다.** 누가 한 작업인지는 이 줄로 구분한다. 예: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, `Co-Authored-By: Codex <noreply@openai.com>`.
 
 ---
 
