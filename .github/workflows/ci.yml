@@ -22,7 +22,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pre-commit
+      # ormolu는 symbolic job에서 검사한다(이 러너에는 ormolu가 없다).
       - run: pre-commit run --all-files --show-diff-on-failure
+        env:
+          SKIP: ormolu
 
   backend:
     runs-on: ubuntu-latest
@@ -76,6 +79,37 @@ jobs:
           cache-dependency-path: compute/requirements.txt
       - run: pip install -r requirements.txt
       - run: pytest
+
+  symbolic:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: symbolic
+    steps:
+      - uses: actions/checkout@v4
+      - uses: haskell-actions/setup@v2
+        id: setup
+        with:
+          ghc-version: "9.10.3"
+          cabal-version: "3.16"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: cabal-${{ runner.os }}-${{ hashFiles('symbolic/cabal.project.freeze') }}
+          restore-keys: cabal-${{ runner.os }}-
+      - run: cabal update
+      - run: cabal build all
+      - run: cabal test
+      - uses: haskell-actions/run-ormolu@v21
+        with:
+          version: "0.8.0.2"
+          pattern: |
+            symbolic/**/*.hs
+      - uses: haskell-actions/hlint-setup@v2
+      - uses: haskell-actions/hlint-run@v2
+        with:
+          path: symbolic/
+          fail-on: suggestion
 
   frontend:
     runs-on: ubuntu-latest

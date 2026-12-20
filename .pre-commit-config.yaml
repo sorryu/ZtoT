@@ -26,3 +26,13 @@ repos:
         language: system
         files: ^backend/.*\.rs$
         pass_filenames: false
+
+  # Haskell (symbolic/): ormolu. 로컬에 설치된 ormolu를 쓴다(공식 pre-commit 훅이 없다).
+  # CI의 pre-commit job은 이 훅을 건너뛰고(SKIP=ormolu), symbolic job이 같은 검사를 한다.
+  - repo: local
+    hooks:
+      - id: ormolu
+        name: ormolu
+        entry: ormolu --mode check
+        language: system
+        files: ^symbolic/.*\.hs$
