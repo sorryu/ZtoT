@@ -114,7 +114,7 @@ jobs:
       - run: cabal update
       - run: cabal build all
       - run: cabal test
-      # 골든 대조: symbolic을 띄우고 compute의 대조 테스트(tests/test_symbolic_parity.py)를 돌린다.
+      # 골든 대조: symbolic을 띄우고 compute의 대조 테스트(symbolic 직접 호출, engine.derive 연결 경로)를 돌린다.
       - uses: actions/setup-python@v5
         with:
           python-version: "3.15"
@@ -130,7 +130,7 @@ jobs:
             sleep 1
           done
           exit 1
-      - run: pytest tests/test_symbolic_parity.py
+      - run: pytest tests/test_symbolic_parity.py tests/test_compute_symbolic.py
         working-directory: compute
         env:
           SYMBOLIC_REQUIRED: "1"
