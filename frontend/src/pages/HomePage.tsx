@@ -7,6 +7,7 @@ import type {
   AnalysisResponse,
   AnimationResponse,
   ApiErrorBody,
+  Check,
   Parameters,
   QuantityKey,
   TemperatureVariable,
@@ -102,6 +103,43 @@ function ErrorBox({ error }: { error: ApiErrorBody['error'] }) {
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  )
+}
+
+const CHECK_MARK: Record<Check['status'], string> = { pass: '✓', fail: '✗', skip: '–' }
+
+/** 서버 점검 결과. pass·fail은 늘 보이고, skip은 "건너뜀 n개"로 접어 둔다. 자세한 값은 title로. */
+function CheckBadges({ checks }: { checks: Check[] }) {
+  const [showSkipped, setShowSkipped] = useState(false)
+  const shown = checks.filter((c) => c.status !== 'skip')
+  const skipped = checks.filter((c) => c.status === 'skip')
+  const badge = (c: Check) => (
+    <span
+      key={c.code}
+      className={`check-badge check-${c.status}`}
+      title={c.detail}
+      aria-label={`${c.label}: ${
+        c.status === 'pass' ? '통과' : c.status === 'fail' ? '실패' : '건너뜀'
+      } — ${c.detail}`}
+    >
+      {CHECK_MARK[c.status]} {c.label}
+    </span>
+  )
+  return (
+    <div className="check-row">
+      {shown.map(badge)}
+      {showSkipped && skipped.map(badge)}
+      {skipped.length > 0 && (
+        <button
+          type="button"
+          className="check-badge check-skip check-toggle"
+          onClick={() => setShowSkipped((v) => !v)}
+          aria-expanded={showSkipped}
+        >
+          {showSkipped ? '건너뜀 접기' : `건너뜀 ${skipped.length}개`}
+        </button>
       )}
     </div>
   )
@@ -410,6 +448,9 @@ export default function HomePage() {
       {showResult && analysis && (
         <section className={loading ? 'card stale' : 'card'}>
           <h2>열역학량 (T = {temperature})</h2>
+          {analysis.checks && analysis.checks.length > 0 && (
+            <CheckBadges checks={analysis.checks} />
+          )}
           <div className="grid">
             {QUANTITIES.map((q) => (
               <div className="quantity" key={q.key}>

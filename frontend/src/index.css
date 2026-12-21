@@ -151,6 +151,45 @@ textarea {
   font-size: 0.85rem;
 }
 
+.check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -4px 0 12px;
+}
+
+.check-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  cursor: help;
+}
+
+.check-pass {
+  color: var(--ok);
+}
+
+.check-fail {
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+.check-skip {
+  color: var(--muted);
+}
+
+.check-toggle {
+  background: none;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;
