@@ -536,7 +536,9 @@ export default function HomePage() {
                             label: {
                               position: 'right',
                               fontSize: 11,
-                              formatter: `최대 C_V = ${peak.y.toPrecision(4)}, T = ${peak.t.toPrecision(3)}`,
+                              formatter: `최대 C_V = ${peak.y.toPrecision(
+                                4,
+                              )}, T = ${peak.t.toPrecision(3)}`,
                             },
                           }
                         })(),
