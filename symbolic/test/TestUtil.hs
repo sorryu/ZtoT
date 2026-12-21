@@ -30,6 +30,8 @@ eval env = go
       Tanh -> tanh
       LogGamma -> error "검사에서 쓰지 않음"
       Gamma -> error "검사에서 쓰지 않음"
+      Digamma -> error "검사에서 쓰지 않음"
+      Trigamma -> error "검사에서 쓰지 않음"
 
 -- | 정의역 밖으로 잘 나가지 않는 매끄러운 식. 로그와 실수 지수의 밑은 양수 식만 받는다.
 genSmooth :: Gen Expr

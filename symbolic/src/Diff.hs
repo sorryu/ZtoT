@@ -101,9 +101,10 @@ fnDeriv f x = case f of
   Sinh -> Right (Fn Cosh x)
   Cosh -> Right (Fn Sinh x)
   Tanh -> Right (Add [Num 1, Mul [Num (-1), Pow (Fn Tanh x) (Num 2)]])
-  -- 디감마 함수가 스키마에 없다. 지금 계승은 입자 수(온도와 무관)에만 붙으므로 여기 오지 않는다.
-  LogGamma -> Left (Unsupported "온도에 의존하는 계승·감마 함수는 미분할 수 없습니다.")
-  Gamma -> Left (Unsupported "온도에 의존하는 계승·감마 함수는 미분할 수 없습니다.")
+  LogGamma -> Right (Fn Digamma x)
+  Gamma -> Right (Mul [Fn Gamma x, Fn Digamma x])
+  Digamma -> Right (Fn Trigamma x)
+  Trigamma -> Left (Unsupported "트라이감마 함수의 미분은 지원하지 않습니다.")
 
 -- | 각 원소와 나머지 원소들.
 picks :: [a] -> [(a, [a])]

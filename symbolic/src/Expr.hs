@@ -16,8 +16,8 @@ import Data.Text (Text)
 data Const = Pi | E
   deriving (Eq, Ord, Show, Enum, Bounded)
 
--- | 1항 함수. 목록은 compute @engine.ALLOWED_FUNCS@와 계승 대체(K1)에 맞춘다.
-data Fn = Exp | Log | Sinh | Cosh | Tanh | LogGamma | Gamma
+-- | 1항 함수. 감마 계열은 계승을 연속적으로 미분하는 데 사용한다.
+data Fn = Exp | Log | Sinh | Cosh | Tanh | LogGamma | Gamma | Digamma | Trigamma
   deriving (Eq, Ord, Show, Enum, Bounded)
 
 data Expr
@@ -53,6 +53,8 @@ fnName f = case f of
   Tanh -> "tanh"
   LogGamma -> "loggamma"
   Gamma -> "gamma"
+  Digamma -> "digamma"
+  Trigamma -> "trigamma"
 
 fnFromName :: Text -> Maybe Fn
 fnFromName n = lookup n [(fnName f, f) | f <- [minBound .. maxBound]]

@@ -21,6 +21,8 @@ UNARY = {
     sp.gamma: "gamma",
 }
 UNARY_FUNCS = {name: func for func, name in UNARY.items()}
+POLYGAMMA = {0: "digamma", 1: "trigamma"}
+POLYGAMMA_ORDERS = {name: order for order, name in POLYGAMMA.items()}
 CONSTS = {sp.pi: "pi", sp.E: "e"}
 CONST_VALUES = {name: value for value, name in CONSTS.items()}
 
@@ -56,6 +58,8 @@ def to_tree(expr: sp.Basic) -> dict:
         return {"op": "pow", "args": [to_tree(a) for a in expr.args]}
     if expr.func in UNARY and len(expr.args) == 1:
         return {"op": UNARY[expr.func], "args": [to_tree(expr.args[0])]}
+    if expr.func == sp.polygamma and expr.args[0] in POLYGAMMA:
+        return {"op": POLYGAMMA[expr.args[0]], "args": [to_tree(expr.args[1])]}
     raise ValueError(f"식 트리에 넣을 수 없는 노드: {type(expr).__name__}")
 
 
@@ -78,4 +82,6 @@ def from_tree(tree: dict) -> sp.Expr:
         return sp.Pow(*args, evaluate=False)
     if op in UNARY_FUNCS and len(args) == 1:
         return UNARY_FUNCS[op](args[0], evaluate=False)
+    if op in POLYGAMMA_ORDERS and len(args) == 1:
+        return sp.polygamma(POLYGAMMA_ORDERS[op], args[0], evaluate=False)
     raise ValueError(f"알 수 없는 식 트리 노드: {op}")

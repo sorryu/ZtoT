@@ -85,7 +85,9 @@
     "unary": {
       "type": "object",
       "properties": {
-        "op": { "enum": ["exp", "log", "sinh", "cosh", "tanh", "loggamma", "gamma"] },
+        "op": {
+          "enum": ["exp", "log", "sinh", "cosh", "tanh", "loggamma", "gamma", "digamma", "trigamma"]
+        },
         "args": {
           "type": "array",
           "items": { "$ref": "#/$defs/expr" },

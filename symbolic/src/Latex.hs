@@ -124,6 +124,8 @@ fnLatex f x = case f of
   Exp -> "e^{" <> latex x <> "}"
   Gamma -> "\\Gamma\\left(" <> latex x <> "\\right)"
   LogGamma -> "\\log{\\left(\\Gamma\\left(" <> latex x <> "\\right) \\right)}"
+  Digamma -> "\\psi\\left(" <> latex x <> "\\right)"
+  Trigamma -> "\\psi^{(1)}\\left(" <> latex x <> "\\right)"
   _ -> "\\" <> fnName f <> "{\\left(" <> latex x <> " \\right)}"
 
 -- | 기호 이름. 첫 @_@ 뒤나 끝의 숫자는 아래첨자, 그리스 문자 이름은 명령으로.
