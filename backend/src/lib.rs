@@ -4,6 +4,7 @@ pub mod api;
 pub mod auth;
 pub mod db;
 pub mod llm;
+pub mod numeric;
 pub mod sampler;
 
 #[get("/health")]

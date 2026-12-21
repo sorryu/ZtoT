@@ -7,6 +7,7 @@ use std::time::Duration;
 use actix_web::{HttpResponse, http::StatusCode, post, web};
 use serde_json::{Map, Value, json};
 
+use crate::numeric;
 use crate::sampler::{self, Level, Single};
 
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -20,6 +21,8 @@ const DEFAULT_COMPUTE_URL: &str = "http://127.0.0.1:8001";
 pub struct Compute {
     base: String,
     http: reqwest::Client,
+    /// `NUMERIC_ENGINE=rust`: 분석 응답의 곡선·값을 Rust 수치 평가(`numeric.rs`)로 바꾼다.
+    numeric_rust: bool,
 }
 
 impl Compute {
@@ -28,7 +31,17 @@ impl Compute {
             .ok()
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| DEFAULT_COMPUTE_URL.to_string());
-        Self::new(base)
+        let numeric_rust = std::env::var("NUMERIC_ENGINE").is_ok_and(|v| v.trim() == "rust");
+        Self::new(base).with_numeric_rust(numeric_rust)
+    }
+
+    pub fn with_numeric_rust(mut self, on: bool) -> Self {
+        self.numeric_rust = on;
+        self
+    }
+
+    pub fn numeric_rust(&self) -> bool {
+        self.numeric_rust
     }
 
     pub fn new(base: String) -> Self {
@@ -39,6 +52,7 @@ impl Compute {
         Self {
             base: base.trim_end_matches('/').to_string(),
             http,
+            numeric_rust: false,
         }
     }
 
@@ -158,13 +172,14 @@ async fn analyses(compute: web::Data<Compute>, body: web::Bytes) -> HttpResponse
         Err(r) => return r,
     };
     map.entry("temperature_range").or_insert(Value::Null);
-    let mut out = match compute
-        .call("/internal/v1/derivations", &Value::Object(map))
-        .await
-    {
+    let req = Value::Object(map);
+    let mut out = match compute.call("/internal/v1/derivations", &req).await {
         Ok(v) => v,
         Err(r) => return r,
     };
+    if compute.numeric_rust {
+        out = rust_numeric(out, &req).await;
+    }
     let Some(obj) = out.as_object_mut() else {
         return internal();
     };
@@ -174,6 +189,32 @@ async fn analyses(compute: web::Data<Compute>, body: web::Bytes) -> HttpResponse
         json!({ "temperature_range": range, "app_version": APP_VERSION }),
     );
     HttpResponse::Ok().json(out)
+}
+
+/// compute 응답의 곡선·값을 Rust 수치 평가로 바꾼다. 실패하면 compute 값을 그대로 둔다
+/// (compute는 지금도 mpmath로 곡선을 계산해 보낸다).
+async fn rust_numeric(out: Value, req: &Value) -> Value {
+    let Value::Object(mut obj) = out else {
+        return out;
+    };
+    let params = req["parameters"].clone();
+    let Some(temperature) = req["temperature"].as_f64() else {
+        return Value::Object(obj);
+    };
+    let original = obj.clone();
+    let result = web::block(move || {
+        let r = numeric::apply(&mut obj, &params, temperature);
+        (obj, r)
+    })
+    .await;
+    match result {
+        Ok((obj, Ok(()))) => Value::Object(obj),
+        Ok((_, Err(e))) => {
+            eprintln!("numeric: Rust 수치 평가 실패, compute 곡선 사용: {e}");
+            Value::Object(original)
+        }
+        Err(_) => Value::Object(original),
+    }
 }
 
 #[post("/api/v1/animations")]

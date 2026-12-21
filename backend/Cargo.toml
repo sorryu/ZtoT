@@ -5,9 +5,12 @@ edition = "2024"
 
 [dependencies]
 actix-web = "4.17.0"
+# 수치 평가(numeric.rs)의 임의 정밀도 경로. 순수 Rust(MIT), C 의존성 없음.
+astro-float = { version = "0.9.6", default-features = false, features = ["std"] }
 dotenvy = "0.15"
 rand = "0.9"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1.0.157"
+# float_roundtrip: 기본 파서는 실수를 1 ulp 틀리게 읽을 수 있다(수치 평가의 골든 대조에 필요).
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "postgres", "migrate", "macros"] }

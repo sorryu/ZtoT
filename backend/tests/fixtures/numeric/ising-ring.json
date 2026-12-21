@@ -1,0 +1,3187 @@
+{
+ "input": {
+  "latex": "(2\\cosh(\\beta J))^N + (2\\sinh(\\beta J))^N",
+  "variable": "beta",
+  "params": {
+   "J": 1.0,
+   "N": 8.0
+  },
+  "temperature": 1.0
+ },
+ "trees": {
+  "ln_z": {
+   "op": "log",
+   "args": [
+    {
+     "op": "add",
+     "args": [
+      {
+       "op": "pow",
+       "args": [
+        {
+         "op": "mul",
+         "args": [
+          {
+           "op": "num",
+           "p": "2",
+           "q": "1"
+          },
+          {
+           "op": "cosh",
+           "args": [
+            {
+             "op": "mul",
+             "args": [
+              {
+               "op": "sym",
+               "name": "J"
+              },
+              {
+               "op": "sym",
+               "name": "beta"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "op": "sym",
+         "name": "N"
+        }
+       ]
+      },
+      {
+       "op": "pow",
+       "args": [
+        {
+         "op": "mul",
+         "args": [
+          {
+           "op": "num",
+           "p": "2",
+           "q": "1"
+          },
+          {
+           "op": "sinh",
+           "args": [
+            {
+             "op": "mul",
+             "args": [
+              {
+               "op": "sym",
+               "name": "J"
+              },
+              {
+               "op": "sym",
+               "name": "beta"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "op": "sym",
+         "name": "N"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "f": {
+   "op": "mul",
+   "args": [
+    {
+     "op": "num",
+     "p": "-1",
+     "q": "1"
+    },
+    {
+     "op": "pow",
+     "args": [
+      {
+       "op": "sym",
+       "name": "beta"
+      },
+      {
+       "op": "num",
+       "p": "-1",
+       "q": "1"
+      }
+     ]
+    },
+    {
+     "op": "log",
+     "args": [
+      {
+       "op": "add",
+       "args": [
+        {
+         "op": "pow",
+         "args": [
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "num",
+             "p": "2",
+             "q": "1"
+            },
+            {
+             "op": "cosh",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "sym",
+                 "name": "J"
+                },
+                {
+                 "op": "sym",
+                 "name": "beta"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "sym",
+           "name": "N"
+          }
+         ]
+        },
+        {
+         "op": "pow",
+         "args": [
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "num",
+             "p": "2",
+             "q": "1"
+            },
+            {
+             "op": "sinh",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "sym",
+                 "name": "J"
+                },
+                {
+                 "op": "sym",
+                 "name": "beta"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "sym",
+           "name": "N"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "u": {
+   "op": "mul",
+   "args": [
+    {
+     "op": "num",
+     "p": "-1",
+     "q": "1"
+    },
+    {
+     "op": "pow",
+     "args": [
+      {
+       "op": "add",
+       "args": [
+        {
+         "op": "pow",
+         "args": [
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "num",
+             "p": "2",
+             "q": "1"
+            },
+            {
+             "op": "cosh",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "sym",
+                 "name": "J"
+                },
+                {
+                 "op": "sym",
+                 "name": "beta"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "sym",
+           "name": "N"
+          }
+         ]
+        },
+        {
+         "op": "pow",
+         "args": [
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "num",
+             "p": "2",
+             "q": "1"
+            },
+            {
+             "op": "sinh",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "sym",
+                 "name": "J"
+                },
+                {
+                 "op": "sym",
+                 "name": "beta"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "sym",
+           "name": "N"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "op": "num",
+       "p": "-1",
+       "q": "1"
+      }
+     ]
+    },
+    {
+     "op": "add",
+     "args": [
+      {
+       "op": "mul",
+       "args": [
+        {
+         "op": "sym",
+         "name": "J"
+        },
+        {
+         "op": "sym",
+         "name": "N"
+        },
+        {
+         "op": "pow",
+         "args": [
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "num",
+             "p": "2",
+             "q": "1"
+            },
+            {
+             "op": "cosh",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "sym",
+                 "name": "J"
+                },
+                {
+                 "op": "sym",
+                 "name": "beta"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "sym",
+           "name": "N"
+          }
+         ]
+        },
+        {
+         "op": "pow",
+         "args": [
+          {
+           "op": "cosh",
+           "args": [
+            {
+             "op": "mul",
+             "args": [
+              {
+               "op": "sym",
+               "name": "J"
+              },
+              {
+               "op": "sym",
+               "name": "beta"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "num",
+           "p": "-1",
+           "q": "1"
+          }
+         ]
+        },
+        {
+         "op": "sinh",
+         "args": [
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "sym",
+             "name": "J"
+            },
+            {
+             "op": "sym",
+             "name": "beta"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "op": "mul",
+       "args": [
+        {
+         "op": "sym",
+         "name": "J"
+        },
+        {
+         "op": "sym",
+         "name": "N"
+        },
+        {
+         "op": "pow",
+         "args": [
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "num",
+             "p": "2",
+             "q": "1"
+            },
+            {
+             "op": "sinh",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "sym",
+                 "name": "J"
+                },
+                {
+                 "op": "sym",
+                 "name": "beta"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "sym",
+           "name": "N"
+          }
+         ]
+        },
+        {
+         "op": "pow",
+         "args": [
+          {
+           "op": "sinh",
+           "args": [
+            {
+             "op": "mul",
+             "args": [
+              {
+               "op": "sym",
+               "name": "J"
+              },
+              {
+               "op": "sym",
+               "name": "beta"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "num",
+           "p": "-1",
+           "q": "1"
+          }
+         ]
+        },
+        {
+         "op": "cosh",
+         "args": [
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "sym",
+             "name": "J"
+            },
+            {
+             "op": "sym",
+             "name": "beta"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "s": {
+   "op": "mul",
+   "args": [
+    {
+     "op": "sym",
+     "name": "beta"
+    },
+    {
+     "op": "add",
+     "args": [
+      {
+       "op": "mul",
+       "args": [
+        {
+         "op": "pow",
+         "args": [
+          {
+           "op": "sym",
+           "name": "beta"
+          },
+          {
+           "op": "num",
+           "p": "-1",
+           "q": "1"
+          }
+         ]
+        },
+        {
+         "op": "log",
+         "args": [
+          {
+           "op": "add",
+           "args": [
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "cosh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "sinh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "op": "mul",
+       "args": [
+        {
+         "op": "num",
+         "p": "-1",
+         "q": "1"
+        },
+        {
+         "op": "pow",
+         "args": [
+          {
+           "op": "add",
+           "args": [
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "cosh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "sinh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "num",
+           "p": "-1",
+           "q": "1"
+          }
+         ]
+        },
+        {
+         "op": "add",
+         "args": [
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "sym",
+             "name": "J"
+            },
+            {
+             "op": "sym",
+             "name": "N"
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "cosh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "cosh",
+               "args": [
+                {
+                 "op": "mul",
+                 "args": [
+                  {
+                   "op": "sym",
+                   "name": "J"
+                  },
+                  {
+                   "op": "sym",
+                   "name": "beta"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "num",
+               "p": "-1",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "sinh",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "sym",
+                 "name": "J"
+                },
+                {
+                 "op": "sym",
+                 "name": "beta"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "sym",
+             "name": "J"
+            },
+            {
+             "op": "sym",
+             "name": "N"
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "sinh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sinh",
+               "args": [
+                {
+                 "op": "mul",
+                 "args": [
+                  {
+                   "op": "sym",
+                   "name": "J"
+                  },
+                  {
+                   "op": "sym",
+                   "name": "beta"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "num",
+               "p": "-1",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "cosh",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "sym",
+                 "name": "J"
+                },
+                {
+                 "op": "sym",
+                 "name": "beta"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "cv": {
+   "op": "mul",
+   "args": [
+    {
+     "op": "num",
+     "p": "-1",
+     "q": "1"
+    },
+    {
+     "op": "pow",
+     "args": [
+      {
+       "op": "sym",
+       "name": "beta"
+      },
+      {
+       "op": "num",
+       "p": "2",
+       "q": "1"
+      }
+     ]
+    },
+    {
+     "op": "add",
+     "args": [
+      {
+       "op": "mul",
+       "args": [
+        {
+         "op": "num",
+         "p": "-1",
+         "q": "1"
+        },
+        {
+         "op": "pow",
+         "args": [
+          {
+           "op": "add",
+           "args": [
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "cosh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "sinh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "num",
+           "p": "-1",
+           "q": "1"
+          }
+         ]
+        },
+        {
+         "op": "add",
+         "args": [
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "sym",
+             "name": "N"
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sym",
+               "name": "J"
+              },
+              {
+               "op": "num",
+               "p": "2",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "cosh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "sym",
+             "name": "N"
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sym",
+               "name": "J"
+              },
+              {
+               "op": "num",
+               "p": "2",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "sinh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sym",
+               "name": "J"
+              },
+              {
+               "op": "num",
+               "p": "2",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sym",
+               "name": "N"
+              },
+              {
+               "op": "num",
+               "p": "2",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "cosh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "cosh",
+               "args": [
+                {
+                 "op": "mul",
+                 "args": [
+                  {
+                   "op": "sym",
+                   "name": "J"
+                  },
+                  {
+                   "op": "sym",
+                   "name": "beta"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "num",
+               "p": "-2",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sinh",
+               "args": [
+                {
+                 "op": "mul",
+                 "args": [
+                  {
+                   "op": "sym",
+                   "name": "J"
+                  },
+                  {
+                   "op": "sym",
+                   "name": "beta"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "num",
+               "p": "2",
+               "q": "1"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sym",
+               "name": "J"
+              },
+              {
+               "op": "num",
+               "p": "2",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sym",
+               "name": "N"
+              },
+              {
+               "op": "num",
+               "p": "2",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "sinh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "cosh",
+               "args": [
+                {
+                 "op": "mul",
+                 "args": [
+                  {
+                   "op": "sym",
+                   "name": "J"
+                  },
+                  {
+                   "op": "sym",
+                   "name": "beta"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "num",
+               "p": "2",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sinh",
+               "args": [
+                {
+                 "op": "mul",
+                 "args": [
+                  {
+                   "op": "sym",
+                   "name": "J"
+                  },
+                  {
+                   "op": "sym",
+                   "name": "beta"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "num",
+               "p": "-2",
+               "q": "1"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "num",
+             "p": "-1",
+             "q": "1"
+            },
+            {
+             "op": "sym",
+             "name": "N"
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sym",
+               "name": "J"
+              },
+              {
+               "op": "num",
+               "p": "2",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "cosh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "cosh",
+               "args": [
+                {
+                 "op": "mul",
+                 "args": [
+                  {
+                   "op": "sym",
+                   "name": "J"
+                  },
+                  {
+                   "op": "sym",
+                   "name": "beta"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "num",
+               "p": "-2",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sinh",
+               "args": [
+                {
+                 "op": "mul",
+                 "args": [
+                  {
+                   "op": "sym",
+                   "name": "J"
+                  },
+                  {
+                   "op": "sym",
+                   "name": "beta"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "num",
+               "p": "2",
+               "q": "1"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "num",
+             "p": "-1",
+             "q": "1"
+            },
+            {
+             "op": "sym",
+             "name": "N"
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sym",
+               "name": "J"
+              },
+              {
+               "op": "num",
+               "p": "2",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "sinh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "cosh",
+               "args": [
+                {
+                 "op": "mul",
+                 "args": [
+                  {
+                   "op": "sym",
+                   "name": "J"
+                  },
+                  {
+                   "op": "sym",
+                   "name": "beta"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "num",
+               "p": "2",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sinh",
+               "args": [
+                {
+                 "op": "mul",
+                 "args": [
+                  {
+                   "op": "sym",
+                   "name": "J"
+                  },
+                  {
+                   "op": "sym",
+                   "name": "beta"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "num",
+               "p": "-2",
+               "q": "1"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "op": "mul",
+       "args": [
+        {
+         "op": "num",
+         "p": "-1",
+         "q": "1"
+        },
+        {
+         "op": "pow",
+         "args": [
+          {
+           "op": "add",
+           "args": [
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "cosh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "sinh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "num",
+           "p": "-2",
+           "q": "1"
+          }
+         ]
+        },
+        {
+         "op": "add",
+         "args": [
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "sym",
+             "name": "J"
+            },
+            {
+             "op": "sym",
+             "name": "N"
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "cosh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "cosh",
+               "args": [
+                {
+                 "op": "mul",
+                 "args": [
+                  {
+                   "op": "sym",
+                   "name": "J"
+                  },
+                  {
+                   "op": "sym",
+                   "name": "beta"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "num",
+               "p": "-1",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "sinh",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "sym",
+                 "name": "J"
+                },
+                {
+                 "op": "sym",
+                 "name": "beta"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "sym",
+             "name": "J"
+            },
+            {
+             "op": "sym",
+             "name": "N"
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "sinh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sinh",
+               "args": [
+                {
+                 "op": "mul",
+                 "args": [
+                  {
+                   "op": "sym",
+                   "name": "J"
+                  },
+                  {
+                   "op": "sym",
+                   "name": "beta"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "num",
+               "p": "-1",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "cosh",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "sym",
+                 "name": "J"
+                },
+                {
+                 "op": "sym",
+                 "name": "beta"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "op": "add",
+         "args": [
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "num",
+             "p": "-1",
+             "q": "1"
+            },
+            {
+             "op": "sym",
+             "name": "J"
+            },
+            {
+             "op": "sym",
+             "name": "N"
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "cosh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "cosh",
+               "args": [
+                {
+                 "op": "mul",
+                 "args": [
+                  {
+                   "op": "sym",
+                   "name": "J"
+                  },
+                  {
+                   "op": "sym",
+                   "name": "beta"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "num",
+               "p": "-1",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "sinh",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "sym",
+                 "name": "J"
+                },
+                {
+                 "op": "sym",
+                 "name": "beta"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "op": "mul",
+           "args": [
+            {
+             "op": "num",
+             "p": "-1",
+             "q": "1"
+            },
+            {
+             "op": "sym",
+             "name": "J"
+            },
+            {
+             "op": "sym",
+             "name": "N"
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "num",
+                 "p": "2",
+                 "q": "1"
+                },
+                {
+                 "op": "sinh",
+                 "args": [
+                  {
+                   "op": "mul",
+                   "args": [
+                    {
+                     "op": "sym",
+                     "name": "J"
+                    },
+                    {
+                     "op": "sym",
+                     "name": "beta"
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "sym",
+               "name": "N"
+              }
+             ]
+            },
+            {
+             "op": "pow",
+             "args": [
+              {
+               "op": "sinh",
+               "args": [
+                {
+                 "op": "mul",
+                 "args": [
+                  {
+                   "op": "sym",
+                   "name": "J"
+                  },
+                  {
+                   "op": "sym",
+                   "name": "beta"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "op": "num",
+               "p": "-1",
+               "q": "1"
+              }
+             ]
+            },
+            {
+             "op": "cosh",
+             "args": [
+              {
+               "op": "mul",
+               "args": [
+                {
+                 "op": "sym",
+                 "name": "J"
+                },
+                {
+                 "op": "sym",
+                 "name": "beta"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "temperature_range": {
+  "min": 0.4,
+  "max": 20.0,
+  "points": 200
+ },
+ "values": {
+  "f": -9.122649352006219,
+  "u": -6.541303003475915,
+  "s": 2.581346348530305,
+  "cv": 4.206813592145437
+ },
+ "curves": {
+  "temperature": [
+   0.4,
+   0.4984924623115578,
+   0.5969849246231156,
+   0.6954773869346734,
+   0.7939698492462313,
+   0.892462311557789,
+   0.9909547738693468,
+   1.0894472361809047,
+   1.1879396984924624,
+   1.2864321608040201,
+   1.384924623115578,
+   1.4834170854271358,
+   1.5819095477386935,
+   1.6804020100502512,
+   1.7788944723618094,
+   1.8773869346733667,
+   1.9758793969849249,
+   2.0743718592964826,
+   2.1728643216080403,
+   2.271356783919598,
+   2.369849246231156,
+   2.4683417085427135,
+   2.5668341708542717,
+   2.665326633165829,
+   2.763819095477387,
+   2.862311557788945,
+   2.9608040201005026,
+   3.0592964824120603,
+   3.1577889447236185,
+   3.256281407035176,
+   3.3547738693467335,
+   3.4532663316582917,
+   3.5517587939698494,
+   3.650251256281407,
+   3.7487437185929653,
+   3.8472361809045226,
+   3.9457286432160803,
+   4.0442211055276385,
+   4.142713567839197,
+   4.241206030150754,
+   4.339698492462312,
+   4.438190954773869,
+   4.5366834170854275,
+   4.635175879396986,
+   4.733668341708544,
+   4.832160804020101,
+   4.9306532663316585,
+   5.029145728643217,
+   5.127638190954775,
+   5.226130653266332,
+   5.32462311557789,
+   5.4231155778894475,
+   5.521608040201006,
+   5.620100502512564,
+   5.718592964824121,
+   5.817085427135678,
+   5.9155778894472375,
+   6.014070351758795,
+   6.112562814070353,
+   6.21105527638191,
+   6.3095477386934675,
+   6.408040201005027,
+   6.506532663316584,
+   6.605025125628142,
+   6.703517587939699,
+   6.802010050251257,
+   6.900502512562815,
+   6.998994974874372,
+   7.097487437185931,
+   7.195979899497488,
+   7.294472361809046,
+   7.392964824120604,
+   7.491457286432161,
+   7.58994974874372,
+   7.6884422110552775,
+   7.786934673366835,
+   7.885427135678393,
+   7.98391959798995,
+   8.082412060301507,
+   8.180904522613066,
+   8.279396984924624,
+   8.377889447236182,
+   8.476381909547738,
+   8.574874371859298,
+   8.673366834170855,
+   8.771859296482413,
+   8.870351758793971,
+   8.968844221105527,
+   9.067336683417087,
+   9.165829145728644,
+   9.264321608040202,
+   9.36281407035176,
+   9.461306532663317,
+   9.559798994974877,
+   9.658291457286433,
+   9.756783919597991,
+   9.85527638190955,
+   9.953768844221106,
+   10.052261306532664,
+   10.150753768844222,
+   10.24924623115578,
+   10.347738693467338,
+   10.446231155778895,
+   10.544723618090453,
+   10.643216080402011,
+   10.741708542713567,
+   10.840201005025127,
+   10.938693467336686,
+   11.037185929648242,
+   11.1356783919598,
+   11.234170854271357,
+   11.332663316582916,
+   11.431155778894475,
+   11.529648241206031,
+   11.62814070351759,
+   11.726633165829146,
+   11.825125628140706,
+   11.923618090452264,
+   12.02211055276382,
+   12.120603015075378,
+   12.219095477386935,
+   12.317587939698495,
+   12.416080402010053,
+   12.51457286432161,
+   12.613065326633167,
+   12.711557788944724,
+   12.810050251256284,
+   12.90854271356784,
+   13.007035175879398,
+   13.105527638190956,
+   13.204020100502513,
+   13.302512562814073,
+   13.40100502512563,
+   13.499497487437187,
+   13.597989949748744,
+   13.696482412060302,
+   13.794974874371862,
+   13.893467336683418,
+   13.991959798994976,
+   14.090452261306533,
+   14.188944723618091,
+   14.287437185929651,
+   14.385929648241207,
+   14.484422110552766,
+   14.582914572864322,
+   14.68140703517588,
+   14.77989949748744,
+   14.878391959798996,
+   14.976884422110555,
+   15.075376884422111,
+   15.17386934673367,
+   15.272361809045229,
+   15.370854271356786,
+   15.469346733668344,
+   15.5678391959799,
+   15.666331658291458,
+   15.764824120603016,
+   15.863316582914575,
+   15.961809045226133,
+   16.060301507537687,
+   16.158793969849246,
+   16.257286432160804,
+   16.355778894472362,
+   16.45427135678392,
+   16.552763819095475,
+   16.651256281407036,
+   16.749748743718595,
+   16.84824120603015,
+   16.946733668341707,
+   17.045226130653266,
+   17.143718592964824,
+   17.242211055276382,
+   17.34070351758794,
+   17.439195979899498,
+   17.537688442211053,
+   17.636180904522615,
+   17.734673366834173,
+   17.833165829145727,
+   17.931658291457286,
+   18.030150753768844,
+   18.128643216080402,
+   18.22713567839196,
+   18.325628140703518,
+   18.424120603015076,
+   18.52261306532663,
+   18.621105527638193,
+   18.71959798994975,
+   18.818090452261306,
+   18.916582914572864,
+   19.015075376884422,
+   19.11356783919598,
+   19.212060301507538,
+   19.310552763819096,
+   19.409045226130655,
+   19.50753768844221,
+   19.60603015075377,
+   19.704522613065325,
+   19.803015075376884,
+   19.901507537688442,
+   20.0
+  ],
+  "f": [
+   -8.277767086162134,
+   -8.350081922215598,
+   -8.434081689394326,
+   -8.54180955586788,
+   -8.68483094102338,
+   -8.87023143022049,
+   -9.099473163941777,
+   -9.369763956869576,
+   -9.67619002791201,
+   -10.013365433792897,
+   -10.376313505666179,
+   -10.760786828396927,
+   -11.16329256911521,
+   -11.581000577766849,
+   -12.011623586079459,
+   -12.453305832712262,
+   -12.904530905744505,
+   -13.364049188206037,
+   -13.830821902344885,
+   -14.303978206276183,
+   -14.782782229302434,
+   -15.26660758246588,
+   -15.75491748163276,
+   -16.247249101749443,
+   -16.743201144105,
+   -17.24242386515887,
+   -17.74461100927377,
+   -18.249493228231795,
+   -18.75683267268877,
+   -19.26641851564042,
+   -19.778063223307345,
+   -20.291599430088063,
+   -20.80687730526247,
+   -21.323762322700162,
+   -21.84213336289871,
+   -22.361881090653313,
+   -22.88290656255908,
+   -23.405120027115647,
+   -23.928439886989125,
+   -24.45279179839701,
+   -24.978107886924207,
+   -25.50432606258445,
+   -26.03138941978866,
+   -26.559245710205786,
+   -27.08784687840857,
+   -27.617148651768044,
+   -28.147110177361885,
+   -28.67769369974308,
+   -29.20886427431839,
+   -29.740589511842117,
+   -30.272839350166663,
+   -30.805585849927567,
+   -31.338803011294846,
+   -31.872466609307644,
+   -32.406554045637435,
+   -32.9410442149053,
+   -33.475917383918414,
+   -34.01115508239728,
+   -34.54674000394216,
+   -35.08265591614027,
+   -35.618887578847605,
+   -36.1554206697938,
+   -36.69224171675815,
+   -37.22933803565161,
+   -37.766697673915196,
+   -38.30430935871136,
+   -38.84216244944288,
+   -39.38024689418453,
+   -39.91855318965761,
+   -40.45707234441655,
+   -40.99579584495187,
+   -41.53471562444397,
+   -42.07382403392982,
+   -42.61311381566849,
+   -43.15257807851277,
+   -43.69221027511332,
+   -44.23200418079855,
+   -44.771953873988664,
+   -45.31205371801567,
+   -45.852298344233326,
+   -46.39268263631165,
+   -46.933201715620534,
+   -47.47385092761545,
+   -48.01462582914625,
+   -48.555522176616826,
+   -49.09653591493036,
+   -49.637663167159594,
+   -50.17890022488783,
+   -50.720243539170276,
+   -51.26168971206972,
+   -51.8032354887249,
+   -52.344877749912406,
+   -52.886613505067125,
+   -53.42843988572849,
+   -53.97035413938246,
+   -54.51235362367206,
+   -55.05443580095056,
+   -55.59659823315422,
+   -56.138838576972994,
+   -56.681154579298955,
+   -57.22354407293428,
+   -57.766004972541616,
+   -58.30853527082094,
+   -58.85113303489855,
+   -59.39379640291424,
+   -59.936523580794386,
+   -60.479312839199245,
+   -61.0221625106333,
+   -61.565070986709046,
+   -62.10803671555447,
+   -62.651058199355575,
+   -63.19413399202601,
+   -63.73726269699584,
+   -64.2804429651129,
+   -64.82367349264968,
+   -65.36695301940982,
+   -65.91028032692849,
+   -66.45365423676107,
+   -66.99707360885546,
+   -67.54053734000294,
+   -68.08404436236339,
+   -68.62759364206077,
+   -69.17118417784484,
+   -69.71481499981563,
+   -70.25848516820737,
+   -70.80219377222822,
+   -71.34593992895346,
+   -71.88972278226872,
+   -72.43354150186114,
+   -72.9773952822555,
+   -73.5212833418933,
+   -74.06520492225242,
+   -74.60915928700538,
+   -75.15314572121423,
+   -75.69716353056009,
+   -76.24121204060593,
+   -76.78529059609046,
+   -77.32939856025209,
+   -77.87353531418123,
+   -78.41770025619945,
+   -78.9618928012646,
+   -79.50611238040005,
+   -80.05035844014759,
+   -80.59463044204232,
+   -81.13892786210869,
+   -81.68325019037688,
+   -82.22759693041824,
+   -82.77196759889908,
+   -83.31636172515218,
+   -83.86077885076475,
+   -84.40521852918253,
+   -84.9496803253291,
+   -85.49416381523959,
+   -86.0386685857086,
+   -86.58319423395122,
+   -87.12774036727679,
+   -87.67230660277487,
+   -88.21689256701288,
+   -88.76149789574484,
+   -89.30612223363072,
+   -89.85076523396621,
+   -90.39542655842202,
+   -90.94010587679267,
+   -91.48480286675432,
+   -92.02951721363111,
+   -92.57424861016987,
+   -93.11899675632253,
+   -93.6637613590364,
+   -94.20854213205159,
+   -94.75333879570539,
+   -95.29815107674342,
+   -95.8429787081373,
+   -96.3878214289083,
+   -96.93267898395722,
+   -97.47755112389973,
+   -98.02243760490741,
+   -98.56733818855382,
+   -99.1122526416659,
+   -99.65718073618024,
+   -100.20212224900372,
+   -100.74707696187912,
+   -101.29204466125475,
+   -101.83702513815842,
+   -102.3820181880754,
+   -102.92702361083023,
+   -103.47204121047238,
+   -104.01707079516525,
+   -104.562112177079,
+   -105.10716517228649,
+   -105.6522296006624,
+   -106.19730528578566,
+   -106.7423920548447,
+   -107.28748973854564,
+   -107.83259817102333,
+   -108.37771718975495,
+   -108.9228466354764,
+   -109.46798635210085,
+   -110.01313618664021,
+   -110.55829598912845,
+   -111.10346561254741
+  ],
+  "u": [
+   -7.994920511357989,
+   -7.963600220776747,
+   -7.865967887723577,
+   -7.668142690948257,
+   -7.366710167084467,
+   -6.989999770445603,
+   -6.5793733487648725,
+   -6.1702132773311495,
+   -5.784247674149099,
+   -5.431036980158125,
+   -5.112441945661829,
+   -4.82647574557309,
+   -4.569688718410475,
+   -4.338385472875949,
+   -4.129146895951391,
+   -3.9389990731572424,
+   -3.7654243483027834,
+   -3.6063125108659837,
+   -3.4598966848386365,
+   -3.3246920298112066,
+   -3.199443231346886,
+   -3.0830816397080634,
+   -2.974691027590566,
+   -2.8734804433710037,
+   -2.7787626897483975,
+   -2.689937187177988,
+   -2.60647623539271,
+   -2.5279139102786052,
+   -2.4538370140444044,
+   -2.3838776362688634,
+   -2.3177069890768998,
+   -2.2550302589007836,
+   -2.1955822765070176,
+   -2.139123851340714,
+   -2.08543864964313,
+   -2.034330521113618,
+   -1.9856211982234009,
+   -1.9391483071830373,
+   -1.8947636411390503,
+   -1.8523316552473486,
+   -1.8117281504435898,
+   -1.7728391184482586,
+   -1.735559725138027,
+   -1.6997934131332777,
+   -1.665451107482281,
+   -1.6324505108086735,
+   -1.6007154763406564,
+   -1.5701754489431134,
+   -1.5407649656942712,
+   -1.512423208739136,
+   -1.485093604154336,
+   -1.45872346140644,
+   -1.433263648705,
+   -1.4086683001641203,
+   -1.3848945512098145,
+   -1.3619022991191738,
+   -1.3396539859632288,
+   -1.318114401558093,
+   -1.2972505043165936,
+   -1.2770312581419256,
+   -1.2574274837214188,
+   -1.2384117227671418,
+   -1.2199581139146498,
+   -1.2020422791351215,
+   -1.1846412196422893,
+   -1.167733220386288,
+   -1.1512977623239922,
+   -1.135315441741239,
+   -1.1197678959781294,
+   -1.1046377349756065,
+   -1.0899084781208586,
+   -1.0755644959217532,
+   -1.0615909560872774,
+   -1.0479737736325867,
+   -1.034699564664356,
+   -1.0217556035352173,
+   -1.0091297830856538,
+   -0.9968105777181688,
+   -0.9847870090722692,
+   -0.9730486140900687,
+   -0.9615854152814186,
+   -0.9503878930146594,
+   -0.9394469596745527,
+   -0.9287539355428986,
+   -0.9183005262699333,
+   -0.908078801815959,
+   -0.8980811767529587,
+   -0.8883003918252433,
+   -0.8787294966766265,
+   -0.8693618336592784,
+   -0.860191022646356,
+   -0.8512109467768403,
+   -0.8424157390667515,
+   -0.833799769826159,
+   -0.8253576348261803,
+   -0.8170841441645128,
+   -0.8089743117820345,
+   -0.8010233455866393,
+   -0.7932266381438038,
+   -0.7855797578964326,
+   -0.7780784408793209,
+   -0.7707185828961312,
+   -0.763496232129141,
+   -0.7564075821541684,
+   -0.7494489653350759,
+   -0.7426168465740755,
+   -0.735907817395739,
+   -0.7293185903441742,
+   -0.7228459936742451,
+   -0.7164869663190423,
+   -0.7102385531170233,
+   -0.7040979002833649,
+   -0.6980622511111136,
+   -0.6921289418886778,
+   -0.686295398021099,
+   -0.6805591303433645,
+   -0.6749177316147832,
+   -0.669368873184165,
+   -0.6639103018161904,
+   -0.658539836669979,
+   -0.6532553664214287,
+   -0.6480548465214215,
+   -0.6429362965824931,
+   -0.6378977978870078,
+   -0.6329374910103182,
+   -0.6280535735527775,
+   -0.6232442979748444,
+   -0.6185079695298681,
+   -0.6138429442894577,
+   -0.6092476272566465,
+   -0.6047204705623379,
+   -0.6002599717407855,
+   -0.5958646720801029,
+   -0.5915331550440287,
+   -0.5872640447613919,
+   -0.5830560045799136,
+   -0.5789077356811825,
+   -0.5748179757538087,
+   -0.570785497721929,
+   -0.5668091085263962,
+   -0.5628876479561241,
+   -0.5590199875272029,
+   -0.5552050294075255,
+   -0.551441705384786,
+   -0.5477289758758281,
+   -0.5440658289754257,
+   -0.5404512795426784,
+   -0.5368843683233033,
+   -0.5333641611061873,
+   -0.5298897479126562,
+   -0.5264602422169872,
+   -0.5230747801967759,
+   -0.5197325200118311,
+   -0.51643264111034,
+   -0.5131743435611139,
+   -0.5099568474107742,
+   -0.506779392064805,
+   -0.5036412356914425,
+   -0.5005416546474271,
+   -0.497479942924691,
+   -0.49445541161709416,
+   -0.49146738840637066,
+   -0.48851521706648154,
+   -0.48559825698561204,
+   -0.48271588270508536,
+   -0.47986748347449865,
+   -0.4770524628224223,
+   -0.47427023814202873,
+   -0.47152024029105105,
+   -0.4688019132054982,
+   -0.46611471352657563,
+   -0.46345811024029165,
+   -0.46083158432924703,
+   -0.45823462843613244,
+   -0.45566674653847644,
+   -0.4531274536342079,
+   -0.4506162754376184,
+   -0.44813274808532183,
+   -0.4456764178518342,
+   -0.44324684087440686,
+   -0.440843582886764,
+   -0.43846621896141136,
+   -0.43611433326019555,
+   -0.4337875187928082,
+   -0.43148537718294144,
+   -0.42920751844181293,
+   -0.4269535607487933,
+   -0.4247231302388747,
+   -0.42251586079673525,
+   -0.42033139385716195,
+   -0.4181693782116032,
+   -0.41602946982063366,
+   -0.41391133163212135,
+   -0.41181463340489627,
+   -0.4097390515377271,
+   -0.40768426890342113,
+   -0.4056499746878692,
+   -0.403635864233864,
+   -0.4016416388895294,
+   -0.3996670058612004
+  ],
+  "s": [
+   0.7071164370103613,
+   0.7753009938138241,
+   0.9516384388255809,
+   1.256211749414775,
+   1.6601647722395185,
+   2.1067911052657813,
+   2.5431027546663496,
+   2.936856942934257,
+   3.276212049064379,
+   3.562044383880155,
+   3.800836140932023,
+   4.000433284152926,
+   4.1681294990160165,
+   4.310049060625865,
+   4.431109777783856,
+   4.535190163681609,
+   4.625336228206771,
+   4.703947671489027,
+   4.772928118140016,
+   4.8338007723817045,
+   4.887795717966823,
+   4.935915436907178,
+   4.978984072737659,
+   5.017684696488141,
+   5.052587731667208,
+   5.084172838690653,
+   5.1128459266842,
+   5.138952503733057,
+   5.162788249634354,
+   5.184607461411944,
+   5.204629854122017,
+   5.22304607838514,
+   5.240022227960293,
+   5.255703545980905,
+   5.270217490533325,
+   5.283676284402298,
+   5.29617904674325,
+   5.307813583830255,
+   5.318657900199131,
+   5.328781479249741,
+   5.3382463728110725,
+   5.347108131661121,
+   5.355416603052143,
+   5.363216616562694,
+   5.370548575811391,
+   5.377448970518837,
+   5.383950820936836,
+   5.390084064657467,
+   5.395875894175028,
+   5.4013510522283585,
+   5.406532090842254,
+   5.411439599069407,
+   5.416092403672533,
+   5.420507746351538,
+   5.424701440589716,
+   5.4286880107476145,
+   5.432480815658411,
+   5.436092158662264,
+   5.439533385749331,
+   5.442814973253778,
+   5.445946606347651,
+   5.4489372494183685,
+   5.451795209272363,
+   5.45452819198629,
+   5.457143354123168,
+   5.459647348941112,
+   5.462046368144959,
+   5.46434617966414,
+   5.466552161882055,
+   5.468669334691863,
+   5.47070238770968,
+   5.472655705937956,
+   5.474533393138358,
+   5.476339293144295,
+   5.478077009317538,
+   5.47974992233095,
+   5.481361206439501,
+   5.482913844384333,
+   5.484410641059275,
+   5.485854236055594,
+   5.487247115188769,
+   5.4885916211003885,
+   5.489889963018875,
+   5.491144225754257,
+   5.4923563779948035,
+   5.493528279966639,
+   5.494661690511511,
+   5.495758273632595,
+   5.496819604553443,
+   5.497847175330963,
+   5.4988424000594645,
+   5.499806619699429,
+   5.500741106561544,
+   5.501647068473802,
+   5.502525652656971,
+   5.50337794933148,
+   5.504204995076756,
+   5.505007775962211,
+   5.505787230467411,
+   5.506544252207476,
+   5.507279692478396,
+   5.507994362635707,
+   5.50868903631887,
+   5.509364451532659,
+   5.510021312595964,
+   5.510660291967554,
+   5.511282031957582,
+   5.511887146332935,
+   5.512476221823859,
+   5.5130498195387405,
+   5.513608476293377,
+   5.514152705860582,
+   5.514683000145533,
+   5.5151998302918495,
+   5.5157036477230275,
+   5.51619488512351,
+   5.516673957363345,
+   5.517141262370112,
+   5.517597181951519,
+   5.5180420825718315,
+   5.518476316085067,
+   5.51890022042768,
+   5.519314120273273,
+   5.519718327651701,
+   5.520113142534746,
+   5.520498853390423,
+   5.520875737707807,
+   5.521244062494172,
+   5.521604084746084,
+   5.521956051896001,
+   5.522300202235827,
+   5.522636765318756,
+   5.522965962340681,
+   5.523288006502333,
+   5.523603103353267,
+   5.5239114511187175,
+   5.524213241010289,
+   5.524508657521396,
+   5.524797878708303,
+   5.525081076457539,
+   5.525358416740468,
+   5.525630059855689,
+   5.525896160659938,
+   5.526156868788109,
+   5.526412328862969,
+   5.52666268069513,
+   5.526908059473764,
+   5.527148595948588,
+   5.527384416603526,
+   5.5276156438225215,
+   5.527842396047869,
+   5.528064787931472,
+   5.528282930479378,
+   5.528496931189921,
+   5.528706894185807,
+   5.528912920340433,
+   5.529115107398732,
+   5.529313550092804,
+   5.529508340252607,
+   5.529699566911922,
+   5.529887316409838,
+   5.53007167248798,
+   5.530252716383652,
+   5.530430526919122,
+   5.530605180587213,
+   5.5307767516333834,
+   5.530945312134442,
+   5.531110932074082,
+   5.5312736794153565,
+   5.531433620170247,
+   5.531590818466453,
+   5.531745336611536,
+   5.531897235154524,
+   5.532046572945106,
+   5.532193407190514,
+   5.532337793510191,
+   5.53247978598836,
+   5.532619437224565,
+   5.5327567983822865,
+   5.532891919235712,
+   5.533024848214735,
+   5.533155632448272,
+   5.533284317805952,
+   5.53341094893826,
+   5.533535569315196,
+   5.533658221263515,
+   5.533778946002597,
+   5.533897783679017,
+   5.534014773399867,
+   5.534129953264863,
+   5.534243360397317,
+   5.534355030973997,
+   5.534465000253927,
+   5.534573302606169,
+   5.534679971536638,
+   5.534785039713968,
+   5.534888538994488,
+   5.534990500446322,
+   5.535090954372675,
+   5.53518993033431
+  ],
+  "cv": [
+   0.12685477960120384,
+   0.5815505690832196,
+   1.4631318458582012,
+   2.559791907491222,
+   3.509415031307922,
+   4.066609983363586,
+   4.210559789304582,
+   4.061553531034785,
+   3.7605721716607956,
+   3.4092833436240673,
+   3.063901102891576,
+   2.7489946551864843,
+   2.471687563227543,
+   2.230994310549646,
+   2.02286192484632,
+   1.8425541342987715,
+   1.6856350991734068,
+   1.5482887300302457,
+   1.4273526797015592,
+   1.320246591966087,
+   1.2248734349305457,
+   1.1395251542919256,
+   1.062802705959785,
+   0.993551793609599,
+   0.9308124898186533,
+   0.8737801392124646,
+   0.8217750726236419,
+   0.7742190739978154,
+   0.7306169840287162,
+   0.6905422083356159,
+   0.6536252037431696,
+   0.6195442497466954,
+   0.5880179868112251,
+   0.558799332316144,
+   0.5316704801997127,
+   0.5064387606531272,
+   0.48293318829567794,
+   0.46100156607368065,
+   0.44050804125277165,
+   0.4213310319053152,
+   0.4033614590998605,
+   0.38650123292782107,
+   0.37066195053345175,
+   0.35576377216153926,
+   0.34173444742781817,
+   0.32850846893817087,
+   0.316026334323409,
+   0.30423390093413766,
+   0.2930818200193573,
+   0.28252503931858675,
+   0.2725223647269521,
+   0.2630360731206971,
+   0.254031569615369,
+   0.24547708351646488,
+   0.23734339804894863,
+   0.22960360964677445,
+   0.22223291316959246,
+   0.2152084099099162,
+   0.20850893567537845,
+   0.2021149065896775,
+   0.19600818056253277,
+   0.19017193264178253,
+   0.18459054268652605,
+   0.17924949399465384,
+   0.1741352816859735,
+   0.1692353297873746,
+   0.16453791609242674,
+   0.16003210397724424,
+   0.15570768044974498,
+   0.15155509979256698,
+   0.14756543223256557,
+   0.14373031713344284,
+   0.14004192026386647,
+   0.13649289474247125,
+   0.13307634530429222,
+   0.1297857955712166,
+   0.1266151580426274,
+   0.12355870655210295,
+   0.1206110509623307,
+   0.1177671138937075,
+   0.11502210930280171,
+   0.11237152274525924,
+   0.1098110931741266,
+   0.10733679613917357,
+   0.10494482826584231,
+   0.10263159290410236,
+   0.10039368684792538,
+   0.09822788803543264,
+   0.09613114414815106,
+   0.09410056203533793,
+   0.09213339789609606,
+   0.0902270481580912,
+   0.08837904099716265,
+   0.08658702844706469,
+   0.08484877905303903,
+   0.08316217102694963,
+   0.08152518586536155,
+   0.07993590239524483,
+   0.07839249121497853,
+   0.07689320950104421,
+   0.07543639615326124,
+   0.07402046725365659,
+   0.07264391181609756,
+   0.07130528780566943,
+   0.07000321840846936,
+   0.0687363885340265,
+   0.06750354153396429,
+   0.06630347612180393,
+   0.06513504347997989,
+   0.0639971445412122,
+   0.06288872743236179,
+   0.06180878506979405,
+   0.06075635289610189,
+   0.05973050674879416,
+   0.05873036085225191,
+   0.05775506592489167,
+   0.05680380739406191,
+   0.05587580371173912,
+   0.05497030476458573,
+   0.05408659037239096,
+   0.0532239688693368,
+   0.05238177576292061,
+   0.0515593724657255,
+   0.050756145095560604,
+   0.0499715033398006,
+   0.04920487938003706,
+   0.04845572687341615,
+   0.047723519987280714,
+   0.04700775248395869,
+   0.0463079368527494,
+   0.04562360348635146,
+   0.04495429989915604,
+   0.04429958998499579,
+   0.043659053312093556,
+   0.04303228445310004,
+   0.04241889234824181,
+   0.041818499699726605,
+   0.04123074239566767,
+   0.04065526896189708,
+   0.04009174004013844,
+   0.039539827891102705,
+   0.03899921592115824,
+   0.038469598231307786,
+   0.03795067918728075,
+   0.03744217300962062,
+   0.03694380338271322,
+   0.03645530308176389,
+   0.035976413616789334,
+   0.03550688489274437,
+   0.03504647488495459,
+   0.03459494932907321,
+   0.03415208142482538,
+   0.03371765155284443,
+   0.03329144700394419,
+   0.03287326172020785,
+   0.03246289604730846,
+   0.03206015649750839,
+   0.031664855522815574,
+   0.0312768112978027,
+   0.03089584751162242,
+   0.030521793168776883,
+   0.030154482398223558,
+   0.029793754270421465,
+   0.029439452621943203,
+   0.029091425887297663,
+   0.028749526937627036,
+   0.02841361292595941,
+   0.028083545138714246,
+   0.027759188853174306,
+   0.027440413200651884,
+   0.027127091035090967,
+   0.02681909880686037,
+   0.026516316441504977,
+   0.026218627223234026,
+   0.025925917682936287,
+   0.025638077490522448,
+   0.025354999351405054,
+   0.025076578906935095,
+   0.024802714638623876,
+   0.024533307775986658,
+   0.024268262207852435,
+   0.024007484396991983,
+   0.02375088329792307,
+   0.023498370277758616,
+   0.023249859039969848,
+   0.023005265550942466,
+   0.022764507969209768,
+   0.022527506577251655,
+   0.022294183715754045,
+   0.022064463720227846,
+   0.021838272859891174,
+   0.021615539278723124,
+   0.02139619293860137,
+   0.021180165564439964,
+   0.020967390591247338,
+   0.02075780311302816,
+   0.020551339833456212,
+   0.020347939018248228,
+   0.020147540449172475,
+   0.01995008537962794
+  ]
+ }
+}
