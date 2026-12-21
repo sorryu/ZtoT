@@ -31,6 +31,10 @@ COPY deploy/start.sh /usr/local/bin/start.sh
 # 운영 환경: AUTH_DEV_BYPASS는 무시된다. DATABASE_URL을 주지 않으면 DB 없이 뜬다.
 ENV APP_ENV=production \
     BACKEND_ADDR=0.0.0.0:8080 \
-    COMPUTE_URL=http://127.0.0.1:8001
+    COMPUTE_URL=http://127.0.0.1:8001 \
+    SYMBOLIC_URL=http://127.0.0.1:8002 \
+    NUMERIC_ENGINE=rust
+# SYMBOLIC_URL: 미분·표시용 식을 Haskell symbolic이 맡는다(실패하면 compute의 SymPy 경로).
+# NUMERIC_ENGINE=rust: 곡선·값을 backend의 Rust 수치 평가로 바꾼다(실패하면 compute 값).
 EXPOSE 8080
 CMD ["sh", "/usr/local/bin/start.sh"]
