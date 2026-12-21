@@ -38,10 +38,28 @@ export type ConjugateRole = 'pressure' | 'chemical_potential' | 'magnetization' 
 export type ParameterRoles = Record<string, ConjugateRole | 'none'>
 export type DerivedKey = 'g' | 'h' | 'kappa_t' | 'cp'
 
+export interface ParameterUnit {
+  dimension: string
+  unit: string
+}
+
+export interface PhysicalUnits {
+  mode: 'physical'
+  parameters: Record<string, ParameterUnit>
+  basis: 'total' | 'particle' | 'mole' | 'mass'
+  particle_count?: number
+  amount_mol?: number
+  mass_kg?: number
+  molar_mass_kg_per_mol?: number
+  reference_state?: string
+}
+
 export interface EquationValue {
   label_latex: string
   expression_latex: string
   value: number
+  unit?: string
+  basis?: string
 }
 
 export interface Conjugate extends EquationValue {
@@ -55,6 +73,8 @@ export interface ThermodynamicValue {
   /** 입자 수 N을 인식한 경우(유형 C) 값/N */
   per_particle?: number
   method: string
+  unit?: string
+  basis?: string
 }
 
 export interface LevelEnergy {
@@ -103,6 +123,13 @@ export interface AnalysisResponse {
   warnings: Warning[]
   /** 열역학 일관성·극한 자동 점검. 옛 서버 응답에는 없을 수 있다. */
   checks?: Check[]
+  units?: {
+    mode: 'physical'
+    temperature: 'K'
+    representative_energy: 'K'
+    /** 계산에 쓴 SI 상수값(k_B·h·c·N_A). 덮어쓴 값이 있으면 그 값. */
+    constants: Record<'k_B' | 'h' | 'c' | 'N_A', number>
+  }
   meta: { temperature_range: TemperatureRange; app_version: string }
 }
 
@@ -145,7 +172,7 @@ export interface AnimationResponse {
     frames: Frame[]
   }
   warnings: Warning[]
-  meta: { seed: number; app_version: string }
+  meta: { seed: number; app_version: string; energy_over_k_b_unit?: 'K' }
 }
 
 export interface AnalysisRequest {
@@ -155,6 +182,7 @@ export interface AnalysisRequest {
   temperature: number
   temperature_range?: TemperatureRange
   parameter_roles?: ParameterRoles
+  units?: PhysicalUnits
 }
 
 /** 자연어 → Z 추론 결과. partition_function이 null이면 물리계로 해석하지 못한 것이다(이유는 system). */
