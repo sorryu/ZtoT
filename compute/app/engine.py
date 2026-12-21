@@ -43,6 +43,7 @@ ALLOWED_NODES = (
 ) + ALLOWED_FUNCS
 
 mpmath.mp.dps = 30
+EXACT_INT_MAX = 1000  # 유형 인식에서 이보다 큰 정수 파라미터는 Float로 대입한다
 
 
 # ---------------------------------------------------------------- 해석
@@ -313,6 +314,29 @@ def _param_subs(parameters: dict, used: list[str]) -> dict:
     return subs
 
 
+def numeric_subs(expr: sp.Expr, subs: dict) -> sp.Expr:
+    """수치 평가용 대입. 계승을 감마 함수로 바꾸고(ln N! → ln Γ(N+1)) 값은 Float로 넣어,
+    N = 6×10²³ 같은 큰 정수에서 SymPy가 N!을 정확한 정수로 계산하다 멈추지 않게 한다.
+    유형 인식(`_product_structure`)은 정수 대입이 필요하므로 원래 `subs`를 그대로 쓴다."""
+    expr = expr.replace(
+        lambda e: isinstance(e, sp.log) and isinstance(e.args[0], sp.factorial),
+        lambda e: sp.loggamma(e.args[0].args[0] + 1),
+    )
+    expr = expr.replace(lambda e: isinstance(e, sp.factorial), lambda e: sp.gamma(e.args[0] + 1))
+    return expr.subs({k: sp.Float(v, mpmath.mp.dps) for k, v in subs.items()})
+
+
+def _exact_subs(expr: sp.Expr, subs: dict) -> sp.Expr:
+    """유형 인식용 대입. 작은 정수는 정확한 수로 넣고, 큰 정수(> EXACT_INT_MAX)는 Float로 넣는다.
+    큰 N에서 N!이나 V^N을 정확한 정수로 계산하다 멈추지 않게 한다."""
+    values = {
+        k: sp.Float(v, mpmath.mp.dps) if isinstance(v, sp.Integer) and abs(v) > EXACT_INT_MAX else v
+        for k, v in subs.items()
+    }
+    expr = expr.replace(lambda e: isinstance(e, sp.factorial), lambda e: sp.gamma(e.args[0] + 1))
+    return expr.subs(values)
+
+
 def _simplify(expr: sp.Expr) -> sp.Expr:
     """정리한 꼴 몇 가지 중 LaTeX가 가장 짧은 것을 고른다. 큰 식은 시간이 걸려 그대로 둔다."""
     if sp.count_ops(expr) > 80:
@@ -377,9 +401,9 @@ def derive(
         raise ApiError("unsupported-derivation", "기호 미분을 할 수 없습니다.") from exc
 
     exprs = {"f": f, "u": u, "s": s, "cv": cv}
-    numeric = {k: v.subs(subs) for k, v in exprs.items()}
+    numeric = {k: numeric_subs(v, subs) for k, v in exprs.items()}
     funcs = {k: sp.lambdify(BETA, v, modules="mpmath") for k, v in numeric.items()}
-    z_num = sp.lambdify(BETA, z_closed.subs(subs), modules="mpmath")
+    z_num = sp.lambdify(BETA, numeric_subs(z_closed, subs), modules="mpmath")
 
     recognition, warnings, gap = recognize(z, subs, temperature_range)
 
@@ -417,6 +441,14 @@ def derive(
         }
         for key in ("f", "u", "s", "cv")
     }
+    count = (
+        (recognition.get("inferred") or {}).get("particle_count")
+        if recognition["type"] == "C"
+        else None
+    )
+    if count:
+        for key in ("f", "u", "s", "cv"):
+            thermodynamics[key]["per_particle"] = float(mpmath.mpf(values[key]) / count)
     return {
         "parse": parsed["parse"],
         "thermodynamics": thermodynamics,
@@ -480,7 +512,7 @@ def recognize(z: sp.Expr, subs: dict, temperature_range: dict | None):
             notice = NOTICE if single_rec["type"] != "none" else NOTICE_SINGLE_NONE
             return {"type": "C", "inferred": inferred, "notice": notice}, warnings, gap
 
-        rec, warnings, gap = _single(z.subs(subs), t_max)
+        rec, warnings, gap = _single(_exact_subs(z, subs), t_max)
         return rec, warnings, gap
     except Exception:
         return {"type": "none", "inferred": None, "notice": None}, [], None

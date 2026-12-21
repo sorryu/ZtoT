@@ -492,6 +492,11 @@ export default function HomePage() {
                 <div className="q-head">
                   <span>{q.label}</span>
                   <Tex latex={`${q.tex} = ${fmt(analysis.thermodynamics[q.key].value)}`} />
+                  {analysis.thermodynamics[q.key].per_particle !== undefined && (
+                    <span className="muted">
+                      입자당 {fmt(analysis.thermodynamics[q.key].per_particle!)}
+                    </span>
+                  )}
                 </div>
                 <div className="q-expr">
                   <Tex
