@@ -103,12 +103,15 @@ jobs:
       - uses: haskell-actions/run-ormolu@v21
         with:
           version: "0.8.0.2"
+          # dist-newstyle/의 Cabal 자동 생성 파일(Paths_*.hs 등)은 검사하지 않는다.
           pattern: |
-            symbolic/**/*.hs
+            symbolic/src/**/*.hs
+            symbolic/app/**/*.hs
+            symbolic/test/**/*.hs
       - uses: haskell-actions/hlint-setup@v2
       - uses: haskell-actions/hlint-run@v2
         with:
-          path: symbolic/
+          path: '["symbolic/src/", "symbolic/app/", "symbolic/test/"]'
           fail-on: suggestion
 
   frontend:
