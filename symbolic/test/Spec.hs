@@ -3,7 +3,7 @@
 module Main (main) where
 
 import Data.Aeson (decode, eitherDecode, encode, object, withObject, (.:), (.=))
-import Data.Aeson.Types (parseMaybe)
+import Data.Aeson.Types (Parser, parseMaybe)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
@@ -12,6 +12,7 @@ import Data.Either (isLeft)
 import Data.IORef
 import Data.Ratio ((%))
 import Data.Text qualified as T
+import DiffSpec qualified
 import Expr
 import Json ()
 import Network.HTTP.Types
@@ -23,6 +24,8 @@ import Test.QuickCheck hiding (Fn)
 
 main :: IO ()
 main = hspec $ do
+  DiffSpec.spec
+
   describe "식 트리 JSON" $ do
     it "임의 식이 인코딩 → 디코딩 후 같다" $
       property $
@@ -89,12 +92,32 @@ main = hspec $ do
       (st, _) <- call methodPost ["internal", "v1", "echo"] (BLC.replicate (fromIntegral maxBodyBytes + 1) ' ')
       st `shouldBe` 413
 
+    it "POST /internal/v1/derive는 F·U·S·Cv 식 트리를 돌려준다" $ do
+      let lnZ = Fn Log (Add [Num 1, Fn Exp (Mul [Num (-1), Sym "beta", Sym "epsilon"])])
+      (st, body) <- call methodPost ["internal", "v1", "derive"] (encode (object ["ln_z" .= lnZ]))
+      st `shouldBe` 200
+      let keys = parseMaybe (withObject "derived" $ \o -> mapM (\k -> o .: k :: Parser Expr) ["f", "u", "s", "cv"]) =<< decode body
+      fmap length keys `shouldBe` Just 4
+
+    it "derive: ln_z가 없거나 다른 필드가 있으면 400" $ do
+      (st1, _) <- call methodPost ["internal", "v1", "derive"] (encode (object ["x" .= x']))
+      st1 `shouldBe` 400
+      (st2, _) <- call methodPost ["internal", "v1", "derive"] (encode (object ["ln_z" .= x', "t" .= x']))
+      st2 `shouldBe` 400
+
+    it "derive: 온도에 의존하는 감마 함수는 422 unsupported-derivation" $ do
+      let lnZ = Fn LogGamma (Sym "beta")
+      (st, body) <- call methodPost ["internal", "v1", "derive"] (encode (object ["ln_z" .= lnZ]))
+      st `shouldBe` 422
+      errorCode body `shouldBe` Just "unsupported-derivation"
+
     it "메서드가 다르면 405, 없는 경로는 404" $ do
       (st1, _) <- call methodGet ["internal", "v1", "echo"] ""
       st1 `shouldBe` 405
       (st2, _) <- call methodGet ["nope"] ""
       st2 `shouldBe` 404
   where
+    x' = Sym "x"
     x = "{\"op\":\"sym\",\"name\":\"x\"}"
     rejects (name, src) =
       it ("거부: " <> name) $ (eitherDecode src :: Either String Expr) `shouldSatisfy` isLeft

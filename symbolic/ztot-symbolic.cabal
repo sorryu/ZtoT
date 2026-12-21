@@ -24,6 +24,7 @@ library
   import:          shared
   hs-source-dirs:  src
   exposed-modules:
+    Diff
     Expr
     Json
     Server
@@ -52,6 +53,7 @@ test-suite spec
   type:           exitcode-stdio-1.0
   hs-source-dirs: test
   main-is:        Spec.hs
+  other-modules:  DiffSpec
   build-depends:
     , aeson
     , base

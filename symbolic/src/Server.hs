@@ -7,9 +7,13 @@ module Server
 where
 
 import Data.Aeson
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString qualified as BS
 import Data.Text (Text)
 import Data.Text qualified as T
+import Diff (Derived (..), DiffError (..), deriveThermo)
 import Expr (Expr)
 import Json ()
 import Network.HTTP.Types
@@ -26,19 +30,39 @@ app req respond = case (requestMethod req, pathInfo req) of
     | m == methodGet -> respond (json status200 (object ["status" .= ("ok" :: Text)]))
     | otherwise -> respond notAllowed
   (m, ["internal", "v1", "echo"])
-    | m == methodPost -> withExpr req respond (respond . json status200 . toJSON)
+    | m == methodPost -> withBody parseJSON req respond (respond . json status200 . toJSON @Expr)
+    | otherwise -> respond notAllowed
+  (m, ["internal", "v1", "derive"])
+    | m == methodPost -> withBody deriveRequest req respond $ \lnZ ->
+        respond $ case deriveThermo lnZ of
+          Left (Unsupported msg) -> apiError status422 "unsupported-derivation" msg
+          Right d ->
+            json status200 (object ["f" .= dF d, "u" .= dU d, "s" .= dS d, "cv" .= dCv d])
     | otherwise -> respond notAllowed
   _ -> respond (apiError status404 "not-found" "없는 경로입니다.")
 
--- | 본문을 식 트리로 읽어 넘긴다. 너무 크면 413, 스키마 밖이면 400.
-withExpr :: Request -> (Response -> IO ResponseReceived) -> (Expr -> IO ResponseReceived) -> IO ResponseReceived
-withExpr req respond k = do
+-- | @{"ln_z": <식 트리>}@. 다른 필드는 받지 않는다.
+deriveRequest :: Value -> Parser Expr
+deriveRequest = withObject "derive request" $ \o -> do
+  case filter (/= "ln_z") (map Key.toText (KeyMap.keys o)) of
+    [] -> pure ()
+    extra -> fail ("허용되지 않은 필드: " <> T.unpack (T.intercalate ", " extra))
+  o .: "ln_z"
+
+-- | 본문을 읽어 넘긴다. 너무 크면 413, 식 트리가 올바르지 않으면 400.
+withBody ::
+  (Value -> Parser a) ->
+  Request ->
+  (Response -> IO ResponseReceived) ->
+  (a -> IO ResponseReceived) ->
+  IO ResponseReceived
+withBody p req respond k = do
   body <- readBody req
   case body of
     Nothing -> respond (apiError status413 "too-large" "요청 본문이 너무 큽니다.")
-    Just b -> case eitherDecodeStrict' b of
+    Just b -> case eitherDecodeStrict' b >>= parseEither p of
       Left err -> respond (apiError status400 "invalid-expr" ("식 트리가 올바르지 않습니다: " <> T.pack err))
-      Right e -> k e
+      Right x -> k x
 
 -- | 상한을 넘으면 'Nothing'.
 readBody :: Request -> IO (Maybe BS.ByteString)
