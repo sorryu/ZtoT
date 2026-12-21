@@ -14,7 +14,7 @@ import sympy as sp
 from sympy.core.function import AppliedUndef
 from sympy.parsing.latex import parse_latex
 
-from . import checks, conjugates, exprtree, models, symbolic
+from . import checks, conjugates, exprtree, models, symbolic, units
 from .errors import ApiError
 
 MAX_LATEX_LENGTH = 500
@@ -200,14 +200,16 @@ def parse(latex: str, temperature_variable: str, parameters: dict) -> dict:
         # 온도에 의존하지 않는 Z도 계산은 되지만(U = 0) 대부분 입력 실수다. 그대로 계산한다.
         pass
     params_used = [n for n in names if n != temp_name]
+    preview = _preview_tree(raw, set(parameters) | {temp_name})
     return {
         "expr": expr,
+        "preview": preview,
         "temp_name": temp_name,
         "parameters": params_used,
         "parse": {
             # 정리 전 파싱 트리를 그린다. 정리한 식은 `\frac{…}{e^\beta}`를 `(…) e^{-\beta}`로
             # 바꿔 입력한 분수 꼴이 사라지기 때문이다. 기호 해석(곱·지수 범위)은 그대로 드러난다.
-            "expression_latex": sp.latex(_preview_tree(raw, set(parameters) | {temp_name})),
+            "expression_latex": sp.latex(preview),
             "variables": {"temperature": temperature_variable, "parameters": params_used},
         },
     }
@@ -381,18 +383,34 @@ def derive(
     parameter_roles: dict[str, conjugates.Role] | None = None,
     *,
     include_conjugates: bool = True,
+    physical: units.PhysicalUnits | None = None,
 ) -> dict:
     parsed = parse(latex, temperature_variable, parameters)
+    if physical:
+        parameters, constants = units.prepare(physical, parameters, parsed["parameters"])
+        units.check(parsed["preview"], physical)
     subs = _param_subs(parameters, parsed["parameters"])
     if not (math.isfinite(temperature) and temperature > 0):
         raise ApiError("domain-error", "온도는 0보다 커야 합니다.")
 
-    z = _close_integrals(_to_beta(parsed["expr"], parsed["temp_name"]))
+    z = _to_beta(parsed["expr"], parsed["temp_name"])
+    display_temp = parsed["temp_name"]
+    if physical:
+        # The evaluator uses inverse kelvin; the input beta and all parameters use SI.
+        if temperature_variable == "beta":
+            name = "k_B"
+            while name in parameters:
+                name += "_SI"
+            boltzmann = sp.Symbol(name)
+            z = z.xreplace({BETA: BETA / boltzmann})
+            subs[boltzmann] = constants["k_B"]
+        display_temp = "T"
+    z = _close_integrals(z)
     z_closed = _close_sums(z)
     ln_z = sp.expand_log(sp.log(z_closed), force=True)
 
     # SYMBOLIC_URL이 있으면 미분·표시용 식을 Haskell symbolic에 맡기고, 안 되면 SymPy로 한다.
-    remote = symbolic.derive(ln_z, parsed["temp_name"])
+    remote = symbolic.derive(ln_z, display_temp)
     if remote is not None:
         exprs, shown_latex = remote
     else:
@@ -406,7 +424,7 @@ def derive(
         exprs = {"f": f, "u": u, "s": s, "cv": cv}
         shown_latex = None
 
-    trees = numeric_trees({"ln_z": ln_z, **exprs})
+    trees = None if physical else numeric_trees({"ln_z": ln_z, **exprs})
 
     def compile_expr(expr: sp.Expr):
         return sp.lambdify(BETA, numeric_subs(expr, subs), modules="mpmath")
@@ -419,8 +437,9 @@ def derive(
     if temperature_range is None:
         scale = gap if gap else 1.0
         temperature_range = {"min": 0.1 * scale, "max": 5.0 * scale, "points": 200}
-    if temperature_range["min"] <= 0:
-        raise ApiError("domain-error", "온도 범위의 최솟값은 0보다 커야 합니다.")
+    lo, hi = temperature_range["min"], temperature_range["max"]
+    if not (0 < lo < hi < math.inf):
+        raise ApiError("domain-error", "온도 범위는 양의 유한한 값이어야 합니다.")
 
     def evaluate(t: float) -> dict[str, float]:
         b = mpmath.mpf(1) / mpmath.mpf(t)
@@ -443,7 +462,7 @@ def derive(
 
     if shown_latex is None:
         shown = _display_forms(ln_z, exprs["u"], exprs["cv"])
-        shown_latex = {k: _display(v, parsed["temp_name"]) for k, v in shown.items()}
+        shown_latex = {k: _display(v, display_temp) for k, v in shown.items()}
     thermodynamics = {
         key: {
             "expression_latex": shown_latex[key],
@@ -472,21 +491,33 @@ def derive(
         "temperature_range": temperature_range,
         "trees": trees,
     }
+    roles = {}
     if include_conjugates:
         roles = conjugates.resolve(parsed["parameters"], parameter_roles or {}, model["id"])
+        if physical:
+            for name, role in roles.items():
+                expected = units.ROLE_UNITS[role][0]
+                if physical.parameters[name].dimension != expected:
+                    units.fail(
+                        "dimension-mismatch",
+                        name,
+                        f"{role} 역할에는 {expected} 차원이 필요합니다.",
+                    )
         items, derived, pressure = conjugates.build(
             ln_z,
             exprs,
             roles,
-            parsed["temp_name"],
+            display_temp,
             temperature,
             grid,
             compile_expr,
-            lambda expr: _display(_simplify(expr), parsed["temp_name"]),
+            lambda expr: _display(_simplify(expr), display_temp),
         )
         result.update(conjugates=items, derived=derived)
         if pressure is not None:
             curves["p"] = pressure
+    if physical:
+        units.apply(result, physical, constants, parameters, roles, not include_conjugates)
     return result
 
 
