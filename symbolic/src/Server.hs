@@ -6,6 +6,7 @@ module Server
   )
 where
 
+import Control.Monad (unless)
 import Data.Aeson
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -14,6 +15,7 @@ import Data.ByteString qualified as BS
 import Data.Text (Text)
 import Data.Text qualified as T
 import Diff (Derived (..), DiffError (..), deriveThermo)
+import Display (Shown (..), displayForms, render)
 import Expr (Expr)
 import Json ()
 import Network.HTTP.Types
@@ -33,21 +35,35 @@ app req respond = case (requestMethod req, pathInfo req) of
     | m == methodPost -> withBody parseJSON req respond (respond . json status200 . toJSON @Expr)
     | otherwise -> respond notAllowed
   (m, ["internal", "v1", "derive"])
-    | m == methodPost -> withBody deriveRequest req respond $ \lnZ ->
+    | m == methodPost -> withBody deriveRequest req respond $ \(lnZ, temp) ->
         respond $ case deriveThermo lnZ of
           Left (Unsupported msg) -> apiError status422 "unsupported-derivation" msg
           Right d ->
-            json status200 (object ["f" .= dF d, "u" .= dU d, "s" .= dS d, "cv" .= dCv d])
+            let shown = displayForms lnZ (dU d) (dCv d)
+                four g = object ["f" .= g (sF shown), "u" .= g (sU shown), "s" .= g (sS shown), "cv" .= g (sCv shown)]
+             in json status200 $
+                  object
+                    [ "f" .= dF d,
+                      "u" .= dU d,
+                      "s" .= dS d,
+                      "cv" .= dCv d,
+                      "display" .= four toJSON,
+                      "display_latex" .= four (toJSON . render temp)
+                    ]
     | otherwise -> respond notAllowed
   _ -> respond (apiError status404 "not-found" "없는 경로입니다.")
 
--- | @{"ln_z": <식 트리>}@. 다른 필드는 받지 않는다.
-deriveRequest :: Value -> Parser Expr
+-- | @{"ln_z": <식 트리>, "temperature_variable": "beta" | "T"}@(온도 변수는 선택, 기본 @beta@).
+-- 다른 필드는 받지 않는다.
+deriveRequest :: Value -> Parser (Expr, Text)
 deriveRequest = withObject "derive request" $ \o -> do
-  case filter (/= "ln_z") (map Key.toText (KeyMap.keys o)) of
+  case filter (`notElem` ["ln_z", "temperature_variable"]) (map Key.toText (KeyMap.keys o)) of
     [] -> pure ()
     extra -> fail ("허용되지 않은 필드: " <> T.unpack (T.intercalate ", " extra))
-  o .: "ln_z"
+  temp <- o .:? "temperature_variable" .!= "beta"
+  unless (temp `elem` ["beta", "T"]) $ fail "temperature_variable은 beta 또는 T입니다."
+  lnZ <- o .: "ln_z"
+  pure (lnZ, temp)
 
 -- | 본문을 읽어 넘긴다. 너무 크면 413, 식 트리가 올바르지 않으면 400.
 withBody ::

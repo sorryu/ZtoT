@@ -14,11 +14,11 @@ import Data.Text (Text)
 
 -- | 이름 있는 상수.
 data Const = Pi | E
-  deriving (Eq, Show, Enum, Bounded)
+  deriving (Eq, Ord, Show, Enum, Bounded)
 
 -- | 1항 함수. 목록은 compute @engine.ALLOWED_FUNCS@와 계승 대체(K1)에 맞춘다.
 data Fn = Exp | Log | Sinh | Cosh | Tanh | LogGamma | Gamma
-  deriving (Eq, Show, Enum, Bounded)
+  deriving (Eq, Ord, Show, Enum, Bounded)
 
 data Expr
   = -- | 유리수(기약분수).
@@ -35,7 +35,7 @@ data Expr
   | -- | 밑, 지수.
     Pow Expr Expr
   | Fn Fn Expr
-  deriving (Eq, Show)
+  deriving (Eq, Ord, Show)
 
 constName :: Const -> Text
 constName Pi = "pi"
