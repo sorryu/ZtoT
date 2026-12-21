@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from . import engine
 from .conjugates import Role
 from .errors import ApiError
+from .units import PhysicalUnits, ReducedUnits
 
 app = FastAPI(title="ZtoT compute")
 
@@ -42,6 +43,7 @@ class DerivationRequest(ParseRequest):
     temperature: float
     temperature_range: TemperatureRange | None = None
     parameter_roles: dict[str, Role] = Field(default_factory=dict)
+    units: PhysicalUnits | ReducedUnits | None = Field(default=None, discriminator="mode")
 
     @field_validator("parameter_roles")
     @classmethod
@@ -103,4 +105,5 @@ def derivations(req: DerivationRequest, include_conjugates: bool = True) -> dict
         rng,
         req.parameter_roles,
         include_conjugates=include_conjugates,
+        physical=req.units if isinstance(req.units, PhysicalUnits) else None,
     )
