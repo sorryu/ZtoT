@@ -39,6 +39,9 @@ async fn main() -> std::io::Result<()> {
     }
 
     let compute = ztot_backend::api::Compute::from_env();
+    if compute.numeric_rust() {
+        println!("NUMERIC_ENGINE=rust: 곡선·값을 Rust 수치 평가로 계산");
+    }
     // 자연어 입력(Gemini)은 선택이다. 키가 없으면 그 기능만 꺼진다.
     let llm = ztot_backend::llm::Llm::from_env();
     if !llm.enabled() {
