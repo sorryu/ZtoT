@@ -13,7 +13,9 @@ import type {
   ConjugateRole,
   DerivedKey,
   ParameterRoles,
+  ParameterUnit,
   Parameters,
+  PhysicalUnits,
   QuantityKey,
   TemperatureVariable,
 } from '../types/api.ts'
@@ -93,6 +95,32 @@ const QUANTITIES: { key: QuantityKey; label: string; tex: string; unit: string }
 
 // 개수를 뜻하는 파라미터(N, N_A, n …). 슬라이더가 정수로만 움직인다.
 const COUNT_NAME = /^[Nn](_.*)?$/
+const UNIT_OPTIONS: [string, string, string[]][] = [
+  ['dimensionless', '무차원', ['1']],
+  ['energy', '에너지', ['J', 'eV', 'meV', 'K', 'cm⁻¹']],
+  ['temperature', '온도', ['K']],
+  ['volume', '부피', ['m³', 'L', 'cm³']],
+  ['pressure', '압력', ['Pa', 'kPa', 'bar']],
+  ['mass', '질량', ['kg', 'g']],
+  ['amount', '물질량', ['mol', 'mmol']],
+  ['density', '질량 밀도', ['kg/m³', 'g/cm³']],
+  ['molar_density', '몰 밀도', ['mol/m³', 'mol/L']],
+  ['molar_energy', '몰 에너지', ['J/mol', 'kJ/mol']],
+  ['molar_mass', '몰질량', ['kg/mol', 'g/mol']],
+  ['length', '길이', ['m', 'cm', 'nm']],
+  ['action', '작용량', ['J·s']],
+  ['frequency', '진동수', ['Hz', 's⁻¹']],
+  ['magnetic_field', '자기장', ['T']],
+  ['magnetic_moment', '자기 모멘트', ['J/T']],
+  ['boltzmann_constant', '볼츠만 상수', ['J/K']],
+]
+const BASIS_LABELS = {
+  total: '총량',
+  particle: '입자당',
+  mole: '몰당',
+  mass: '질량당',
+  intensive: '세기량',
+}
 
 const CONJUGATE_LABELS: Record<ConjugateRole, string> = {
   pressure: '압력',
@@ -209,27 +237,47 @@ function ThermoCurve({
   temperature,
   unit,
   peak = false,
+  temperatureUnit,
 }: {
   grid: number[]
   values: (number | null)[]
   temperature: number
   unit: string
   peak?: boolean
+  temperatureUnit?: string
 }) {
   const max = peak ? interiorMax(grid, values as number[]) : null
+  // ECharts는 SI 값(예: 1e-24 J/K)처럼 아주 작거나 큰 값에서 축 눈금을 못 잡는다.
+  // 그래프에 넣는 값만 10의 거듭제곱으로 나누고 축 이름에 배율을 적는다.
+  const largest = Math.max(
+    0,
+    ...values.map((v) => (v !== null && Number.isFinite(v) ? Math.abs(v) : 0)),
+  )
+  const exponent =
+    largest > 0 && (largest < 1e-3 || largest >= 1e6) ? Math.floor(Math.log10(largest)) : 0
+  const factor = 10 ** exponent
   return (
     <EChart
       height={200}
       option={{
         grid: { left: 56, right: 16, top: 16, bottom: 36 },
         tooltip: { trigger: 'axis' },
-        xAxis: { type: 'value', name: 'T', min: 'dataMin', max: 'dataMax' },
-        yAxis: { type: 'value', name: unit, scale: true },
+        xAxis: {
+          type: 'value',
+          name: temperatureUnit ? `T (${temperatureUnit})` : 'T',
+          min: 'dataMin',
+          max: 'dataMax',
+        },
+        yAxis: {
+          type: 'value',
+          name: exponent ? `${unit} (×10^${exponent})` : unit,
+          scale: true,
+        },
         series: [
           {
             type: 'line',
             showSymbol: false,
-            data: grid.map((t, i) => [t, values[i]]),
+            data: grid.map((t, i) => [t, values[i] === null ? null : values[i]! / factor]),
             markLine:
               Number.isFinite(temperature) &&
               temperature >= grid[0] &&
@@ -245,7 +293,7 @@ function ThermoCurve({
               ? {
                   symbolSize: 10,
                   symbol: 'circle',
-                  data: [{ coord: [max.t, max.y] }],
+                  data: [{ coord: [max.t, max.y / factor] }],
                   label: {
                     position: 'right',
                     fontSize: 11,
@@ -306,7 +354,10 @@ function ConjugateResults({
                 <td>
                   <Tex latex={`${item.label_latex} = ${item.expression_latex}`} />
                 </td>
-                <td>{fmt(item.value)}</td>
+                <td>
+                  {fmt(item.value)} {item.unit}{' '}
+                  {item.basis && BASIS_LABELS[item.basis as keyof typeof BASIS_LABELS]}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -318,7 +369,8 @@ function ConjugateResults({
             grid={analysis.curves.temperature}
             values={analysis.curves.p}
             temperature={temperature}
-            unit="P"
+            unit={analysis.units ? 'P (Pa)' : 'P'}
+            temperatureUnit={analysis.units?.temperature}
           />
         </div>
       )}
@@ -331,6 +383,11 @@ export default function HomePage() {
   const [variable, setVariable] = useState<TemperatureVariable>(EXAMPLES[0].variable)
   const [paramValues, setParamValues] = useState<Record<string, string>>(EXAMPLES[0].params)
   const [parameterRoles, setParameterRoles] = useState<ParameterRoles>({})
+  const [physical, setPhysical] = useState(false)
+  const [parameterUnits, setParameterUnits] = useState<Record<string, ParameterUnit>>({})
+  const [basis, setBasis] = useState<PhysicalUnits['basis']>('total')
+  const [basisInputs, setBasisInputs] = useState<Record<string, string>>({})
+  const [reference, setReference] = useState('')
   const [temperature, setTemperature] = useState(EXAMPLES[0].temperature)
   const [rangeMin, setRangeMin] = useState('')
   const [rangeMax, setRangeMax] = useState('')
@@ -406,8 +463,41 @@ export default function HomePage() {
       parameters,
       temperature: t,
       ...(range ? { temperature_range: range } : {}),
+      ...(physical
+        ? {
+            units: {
+              mode: 'physical' as const,
+              parameters: Object.fromEntries(
+                paramNames.flatMap((name) =>
+                  parameterUnits[name] ? [[name, parameterUnits[name]]] : [],
+                ),
+              ),
+              basis,
+              ...Object.fromEntries(
+                Object.entries(basisInputs).flatMap(([key, value]) =>
+                  value.trim() && Number.isFinite(Number(value)) ? [[key, Number(value)]] : [],
+                ),
+              ),
+              ...(reference.trim() ? { reference_state: reference.trim() } : {}),
+            },
+          }
+        : {}),
     }
-  }, [preview, paramNames, paramValues, temperature, rangeMin, rangeMax, debouncedLatex, variable])
+  }, [
+    preview,
+    paramNames,
+    paramValues,
+    temperature,
+    rangeMin,
+    rangeMax,
+    debouncedLatex,
+    variable,
+    physical,
+    parameterUnits,
+    basis,
+    basisInputs,
+    reference,
+  ])
   const debouncedRequest = useDebounced(request, 400)
   const debouncedRoles = useDebounced(parameterRoles, 400)
   // 값이 비었거나 숫자가 아닌 입력칸. 이때는 계산 요청이 나가지 않으므로 이전 결과를 숨기고 알린다.
@@ -459,8 +549,12 @@ export default function HomePage() {
     if (!debouncedRequest) return
     const ctrl = new AbortController()
     // M4는 별개 요청이다. 실패해도 M1~M3 결과는 그대로 보인다.
-    const { partition_function, temperature_variable, parameters, temperature } = debouncedRequest
-    animate({ partition_function, temperature_variable, parameters, temperature }, ctrl.signal)
+    const { partition_function, temperature_variable, parameters, temperature, units } =
+      debouncedRequest
+    animate(
+      { partition_function, temperature_variable, parameters, temperature, units },
+      ctrl.signal,
+    )
       .then((r) => {
         setAnimation({ request: debouncedRequest, data: r })
         setAnimationKey((k) => k + 1)
@@ -477,6 +571,8 @@ export default function HomePage() {
   }, [debouncedRequest])
 
   const loadExample = (ex: Example) => {
+    setPhysical(false)
+    setParameterUnits({})
     setLatex(ex.latex)
     setVariable(ex.variable)
     setParamValues(ex.params)
@@ -499,6 +595,8 @@ export default function HomePage() {
         return
       }
       setLatex(r.partition_function)
+      setPhysical(false)
+      setParameterUnits({})
       setVariable(r.temperature_variable ?? 'beta')
       setParamValues(
         Object.fromEntries(Object.entries(r.parameters ?? {}).map(([k, v]) => [k, String(v)])),
@@ -534,9 +632,7 @@ export default function HomePage() {
     <main>
       <header>
         <h1>ZtoT</h1>
-        <p className="subtitle">
-          분배함수 Z를 입력하면 F·U·S·Cv와 대표 시스템을 보여 줍니다 (k_B = 1)
-        </p>
+        <p className="subtitle">분배함수 Z를 입력하면 F·U·S·Cv와 대표 시스템을 보여 줍니다.</p>
       </header>
 
       <section className="card">
@@ -593,6 +689,16 @@ export default function HomePage() {
             spellCheck={false}
           />
         </label>
+        <label className="field">
+          단위 모드
+          <select
+            value={physical ? 'physical' : 'reduced'}
+            onChange={(e) => setPhysical(e.target.value === 'physical')}
+          >
+            <option value="reduced">축약 단위 (k_B = 1)</option>
+            <option value="physical">물리 단위 (SI)</option>
+          </select>
+        </label>
         <div className="row">
           <label className="field">
             온도 변수
@@ -600,12 +706,12 @@ export default function HomePage() {
               value={variable}
               onChange={(e) => setVariable(e.target.value as TemperatureVariable)}
             >
-              <option value="beta">β (= 1/T)</option>
+              <option value="beta">{physical ? 'β (= 1/(k_B T))' : 'β (= 1/T)'}</option>
               <option value="T">T</option>
             </select>
           </label>
           <NumberField
-            label="온도 T"
+            label={physical ? '온도 T (K)' : '온도 T'}
             value={temperature}
             onChange={setTemperature}
             scale={
@@ -619,7 +725,7 @@ export default function HomePage() {
             }
           />
           <label className="field">
-            곡선 T 최소
+            곡선 T 최소 {physical && '(K)'}
             <input
               value={rangeMin}
               placeholder={analysis ? String(analysis.meta.temperature_range.min) : '자동'}
@@ -627,7 +733,7 @@ export default function HomePage() {
             />
           </label>
           <label className="field">
-            곡선 T 최대
+            곡선 T 최대 {physical && '(K)'}
             <input
               value={rangeMax}
               placeholder={analysis ? String(analysis.meta.temperature_range.max) : '자동'}
@@ -635,6 +741,53 @@ export default function HomePage() {
             />
           </label>
         </div>
+        {physical && (
+          <div className="row">
+            <label className="field">
+              결과 기준
+              <select
+                value={basis}
+                onChange={(e) => setBasis(e.target.value as PhysicalUnits['basis'])}
+              >
+                {Object.entries(BASIS_LABELS)
+                  .filter(([key]) => key !== 'intensive')
+                  .map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {basis !== 'total' &&
+              Object.entries({
+                particle_count: '입자 수',
+                amount_mol: '물질량 (mol)',
+                mass_kg: '질량 (kg)',
+                molar_mass_kg_per_mol: '몰질량 (kg/mol)',
+              }).map(([key, label]) => (
+                <label className="field" key={key}>
+                  {label}
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    placeholder="선택"
+                    value={basisInputs[key] ?? ''}
+                    onChange={(e) => setBasisInputs({ ...basisInputs, [key]: e.target.value })}
+                  />
+                </label>
+              ))}
+            <label className="field">
+              정규화·기준 상태
+              <input
+                maxLength={500}
+                placeholder="선택"
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+              />
+            </label>
+          </div>
+        )}
         {paramNames.length > 0 && (
           <div className="row">
             {paramNames.map((name) => (
@@ -646,6 +799,34 @@ export default function HomePage() {
                   onChange={(v) => setParamValues((prev) => ({ ...prev, [name]: v }))}
                   scale={{ kind: 'auto', integer: COUNT_NAME.test(name) }}
                 />
+                {physical && (
+                  <select
+                    aria-label={`${name}의 차원과 단위`}
+                    value={
+                      parameterUnits[name]
+                        ? `${parameterUnits[name].dimension}|${parameterUnits[name].unit}`
+                        : ''
+                    }
+                    onChange={(e) => {
+                      const [dimension, unit] = e.target.value.split('|')
+                      const next = { ...parameterUnits }
+                      if (dimension && unit) next[name] = { dimension, unit }
+                      else delete next[name]
+                      setParameterUnits(next)
+                    }}
+                  >
+                    <option value="">차원과 단위 선택</option>
+                    {UNIT_OPTIONS.map(([dimension, label, choices]) => (
+                      <optgroup key={dimension} label={label}>
+                        {choices.map((unit) => (
+                          <option key={unit} value={`${dimension}|${unit}`}>
+                            {unit}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                )}
                 <select
                   aria-label={`${name}의 공액량`}
                   value={Object.hasOwn(parameterRoles, name) ? parameterRoles[name] : 'auto'}
@@ -682,7 +863,10 @@ export default function HomePage() {
 
       {showResult && analysis && (
         <section className={loading ? 'card stale' : 'card'}>
-          <h2>열역학량 (T = {temperature})</h2>
+          <h2>
+            열역학량 (T = {temperature}
+            {analysis.units && ' K'})
+          </h2>
           {analysis.checks && analysis.checks.length > 0 && (
             <CheckBadges checks={analysis.checks} />
           )}
@@ -691,8 +875,20 @@ export default function HomePage() {
               <div className="quantity" key={q.key}>
                 <div className="q-head">
                   <span>{q.label}</span>
-                  <Tex latex={`${q.tex} = ${fmt(analysis.thermodynamics[q.key].value)}`} />
-                  {analysis.thermodynamics[q.key].per_particle !== undefined && (
+                  <Tex
+                    latex={`${q.tex} = ${fmt(analysis.thermodynamics[q.key].value).replace(/e([+-]?\d+)$/, '\\times 10^{$1}')}`}
+                  />
+                  {analysis.thermodynamics[q.key].unit && (
+                    <span>
+                      {analysis.thermodynamics[q.key].unit}{' '}
+                      {
+                        BASIS_LABELS[
+                          analysis.thermodynamics[q.key].basis as keyof typeof BASIS_LABELS
+                        ]
+                      }
+                    </span>
+                  )}
+                  {!analysis.units && analysis.thermodynamics[q.key].per_particle !== undefined && (
                     <span className="muted">
                       입자당 {fmt(analysis.thermodynamics[q.key].per_particle!)}
                     </span>
@@ -708,14 +904,23 @@ export default function HomePage() {
                   grid={analysis.curves.temperature}
                   values={analysis.curves[q.key]}
                   temperature={currentT}
-                  unit={q.unit}
+                  unit={analysis.thermodynamics[q.key].unit ?? q.unit}
+                  temperatureUnit={analysis.units?.temperature}
                   peak={q.key === 'cv'}
                 />
               </div>
             ))}
           </div>
           <p className="assumption">
-            가정: 정준 앙상블 · <Tex latex="k_B = 1" /> · 에너지 원점과 겹침수는 입력한 Z 그대로 ·{' '}
+            가정: 정준 앙상블 ·{' '}
+            <Tex
+              latex={
+                analysis.units
+                  ? `k_B = ${analysis.units.constants.k_B.toPrecision(7).replace(/e([+-]?\d+)$/, '\\times 10^{$1}')}\\,\\mathrm{J/K},\\ \\beta = 1/(k_B T)`
+                  : 'k_B = 1'
+              }
+            />{' '}
+            · 에너지 원점과 겹침수는 입력한 Z 그대로 ·{' '}
             <Tex latex="U = -\partial \ln Z / \partial \beta" />, <Tex latex="F = -\ln Z / \beta" />
             , <Tex latex="S = \beta (U - F)" />, <Tex latex="C_V = \partial U / \partial T" />
           </p>
@@ -743,16 +948,17 @@ export default function HomePage() {
             </div>
           )}
           {animationError && <ErrorBox error={animationError} />}
+          {animation?.data.meta.energy_over_k_b_unit && <p>표본 에너지 E/k_B의 단위는 K입니다.</p>}
           {animation && (
             <AnimationView
               key={animationKey}
               data={animation.data}
               recognition={analysis.recognition}
               fetchMore={(seed) => {
-                const { partition_function, temperature_variable, parameters, temperature } =
+                const { partition_function, temperature_variable, parameters, temperature, units } =
                   animation.request
                 return animate(
-                  { partition_function, temperature_variable, parameters, temperature },
+                  { partition_function, temperature_variable, parameters, temperature, units },
                   undefined,
                   seed,
                 ).then((r) => r.animation.frames)
