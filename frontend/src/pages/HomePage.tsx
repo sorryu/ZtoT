@@ -120,7 +120,9 @@ function CheckBadges({ checks }: { checks: Check[] }) {
       key={c.code}
       className={`check-badge check-${c.status}`}
       title={c.detail}
-      aria-label={`${c.label}: ${c.status === 'pass' ? '통과' : c.status === 'fail' ? '실패' : '건너뜀'} — ${c.detail}`}
+      aria-label={`${c.label}: ${
+        c.status === 'pass' ? '통과' : c.status === 'fail' ? '실패' : '건너뜀'
+      } — ${c.detail}`}
     >
       {CHECK_MARK[c.status]} {c.label}
     </span>
