@@ -403,6 +403,7 @@ def derive(
         exprs = {"f": f, "u": u, "s": s, "cv": cv}
         shown_latex = None
 
+    trees = numeric_trees({"ln_z": ln_z, **exprs})
     numeric = {k: numeric_subs(v, subs) for k, v in exprs.items()}
     funcs = {k: sp.lambdify(BETA, v, modules="mpmath") for k, v in numeric.items()}
     z_num = sp.lambdify(BETA, numeric_subs(z_closed, subs), modules="mpmath")
@@ -462,7 +463,19 @@ def derive(
         "warnings": warnings,
         "checks": checks.run_checks(curves, recognition, evaluate),
         "temperature_range": temperature_range,
+        "trees": trees,
     }
+
+
+def numeric_trees(exprs: dict[str, sp.Expr]) -> dict | None:
+    """Rust numeric 모듈(`backend/src/numeric.rs`)이 곡선을 계산할 식 트리.
+
+    파라미터는 대입하지 않고 기호로 둔다(값은 요청의 `parameters`). 계승은 감마 함수로 바꾼다.
+    ln Z는 Z가 양수인지 점검하는 데 쓴다. 식 트리로 바꿀 수 없는 식이면 None."""
+    try:
+        return {k: exprtree.to_tree(exprtree.factorial_to_gamma(v)) for k, v in exprs.items()}
+    except ValueError:
+        return None
 
 
 def _positive_real(v) -> bool:
