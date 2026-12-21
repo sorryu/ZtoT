@@ -177,7 +177,7 @@ async fn analyses(compute: web::Data<Compute>, body: web::Bytes) -> HttpResponse
         Ok(v) => v,
         Err(r) => return r,
     };
-    if compute.numeric_rust {
+    if compute.numeric_rust && out.get("units").is_none() {
         out = rust_numeric(out, &req).await;
     }
     let Some(obj) = out.as_object_mut() else {
@@ -263,7 +263,10 @@ async fn animations(compute: web::Data<Compute>, body: web::Bytes) -> HttpRespon
         .as_f64()
         .unwrap_or(0.0);
     let warnings: Vec<Value> = derived["warnings"].as_array().cloned().unwrap_or_default();
-    let meta = json!({ "seed": seed, "app_version": APP_VERSION });
+    let mut meta = json!({ "seed": seed, "app_version": APP_VERSION });
+    if let Some(unit) = derived["units"]["representative_energy"].as_str() {
+        meta["energy_over_k_b_unit"] = json!(unit);
+    }
     let unavailable = |reason: &str, warnings: Vec<Value>| {
         HttpResponse::Ok().json(json!({
             "verification": null,
