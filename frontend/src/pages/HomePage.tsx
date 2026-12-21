@@ -5,10 +5,14 @@ import NumberField from '../components/NumberField.tsx'
 import Tex from '../components/Tex.tsx'
 import { ApiError, analyze, animate, infer, parse } from '../services/api.ts'
 import type {
+  AnalysisRequest,
   AnalysisResponse,
   AnimationResponse,
   ApiErrorBody,
   Check,
+  ConjugateRole,
+  DerivedKey,
+  ParameterRoles,
   Parameters,
   QuantityKey,
   TemperatureVariable,
@@ -20,6 +24,11 @@ interface Example {
   variable: TemperatureVariable
   params: Record<string, string>
   temperature: string
+}
+
+interface RequestResult<T> {
+  request: AnalysisRequest
+  data: T
 }
 
 // M5 예제 입력. MVP 학생 시나리오 점검 표의 Z.
@@ -84,6 +93,20 @@ const QUANTITIES: { key: QuantityKey; label: string; tex: string; unit: string }
 
 // 개수를 뜻하는 파라미터(N, N_A, n …). 슬라이더가 정수로만 움직인다.
 const COUNT_NAME = /^[Nn](_.*)?$/
+
+const CONJUGATE_LABELS: Record<ConjugateRole, string> = {
+  pressure: '압력',
+  chemical_potential: '화학 퍼텐셜',
+  magnetization: '자화',
+  tension: '장력',
+}
+
+const DERIVED_LABELS: Record<DerivedKey, string> = {
+  g: '깁스 자유 에너지',
+  h: '엔탈피',
+  kappa_t: '등온 압축률',
+  cp: '정압 열용량',
+}
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value)
@@ -180,22 +203,148 @@ function fmt(x: number): string {
   return Math.abs(x) >= 1e5 || (x !== 0 && Math.abs(x) < 1e-4) ? x.toExponential(5) : x.toFixed(6)
 }
 
+function ThermoCurve({
+  grid,
+  values,
+  temperature,
+  unit,
+  peak = false,
+}: {
+  grid: number[]
+  values: (number | null)[]
+  temperature: number
+  unit: string
+  peak?: boolean
+}) {
+  const max = peak ? interiorMax(grid, values as number[]) : null
+  return (
+    <EChart
+      height={200}
+      option={{
+        grid: { left: 56, right: 16, top: 16, bottom: 36 },
+        tooltip: { trigger: 'axis' },
+        xAxis: { type: 'value', name: 'T', min: 'dataMin', max: 'dataMax' },
+        yAxis: { type: 'value', name: unit, scale: true },
+        series: [
+          {
+            type: 'line',
+            showSymbol: false,
+            data: grid.map((t, i) => [t, values[i]]),
+            markLine:
+              Number.isFinite(temperature) &&
+              temperature >= grid[0] &&
+              temperature <= grid[grid.length - 1]
+                ? {
+                    symbol: 'none',
+                    silent: true,
+                    data: [{ xAxis: temperature }],
+                    label: { formatter: 'T' },
+                  }
+                : undefined,
+            markPoint: max
+              ? {
+                  symbolSize: 10,
+                  symbol: 'circle',
+                  data: [{ coord: [max.t, max.y] }],
+                  label: {
+                    position: 'right',
+                    fontSize: 11,
+                    formatter: `최대 C_V = ${max.y.toPrecision(4)}, T = ${max.t.toPrecision(3)}`,
+                  },
+                }
+              : undefined,
+          },
+        ],
+      }}
+    />
+  )
+}
+
+function ConjugateResults({
+  analysis,
+  temperature,
+}: {
+  analysis: AnalysisResponse
+  temperature: number
+}) {
+  const rows = (analysis.conjugates ?? []).map((item) => ({
+    ...item,
+    key: item.parameter,
+    label: CONJUGATE_LABELS[item.role],
+  }))
+  const derived = Object.entries(analysis.derived ?? {}).map(([key, item]) => ({
+    ...item,
+    key,
+    parameter: '—',
+    label: DERIVED_LABELS[key as DerivedKey],
+  }))
+  if (!rows.length && !derived.length) return null
+
+  return (
+    <div className="conjugate-results">
+      <h3 id="conjugate-heading">상태방정식·공액량</h3>
+      <div
+        className="conjugate-table"
+        role="region"
+        aria-labelledby="conjugate-heading"
+        tabIndex={0}
+      >
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">열역학량</th>
+              <th scope="col">파라미터</th>
+              <th scope="col">식</th>
+              <th scope="col">현재 값</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...rows, ...derived].map((item) => (
+              <tr key={`${item.parameter}/${item.key}`}>
+                <th scope="row">{item.label}</th>
+                <td>{item.parameter}</td>
+                <td>
+                  <Tex latex={`${item.label_latex} = ${item.expression_latex}`} />
+                </td>
+                <td>{fmt(item.value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {analysis.curves.p && (
+        <div role="img" aria-label="온도에 따른 압력 곡선">
+          <ThermoCurve
+            grid={analysis.curves.temperature}
+            values={analysis.curves.p}
+            temperature={temperature}
+            unit="P"
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function HomePage() {
   const [latex, setLatex] = useState(EXAMPLES[0].latex)
   const [variable, setVariable] = useState<TemperatureVariable>(EXAMPLES[0].variable)
   const [paramValues, setParamValues] = useState<Record<string, string>>(EXAMPLES[0].params)
+  const [parameterRoles, setParameterRoles] = useState<ParameterRoles>({})
   const [temperature, setTemperature] = useState(EXAMPLES[0].temperature)
   const [rangeMin, setRangeMin] = useState('')
   const [rangeMax, setRangeMax] = useState('')
 
   const [preview, setPreview] = useState<{ latex: string; params: string[] } | null>(null)
   const [parseError, setParseError] = useState<ApiErrorBody['error'] | null>(null)
-  const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null)
+  const [analysisResult, setAnalysis] = useState<RequestResult<AnalysisResponse> | null>(null)
   const [analysisError, setAnalysisError] = useState<ApiErrorBody['error'] | null>(null)
-  const [animation, setAnimation] = useState<AnimationResponse | null>(null)
+  const [animationResult, setAnimation] = useState<RequestResult<AnimationResponse> | null>(null)
   const [animationKey, setAnimationKey] = useState(0)
   const [animationError, setAnimationError] = useState<ApiErrorBody['error'] | null>(null)
   const [loading, setLoading] = useState(false)
+  const analysis = analysisResult?.data
+  const animation = animationResult?.request === analysisResult?.request ? animationResult : null
 
   const [description, setDescription] = useState('')
   const [inferring, setInferring] = useState(false)
@@ -260,6 +409,7 @@ export default function HomePage() {
     }
   }, [preview, paramNames, paramValues, temperature, rangeMin, rangeMax, debouncedLatex, variable])
   const debouncedRequest = useDebounced(request, 400)
+  const debouncedRoles = useDebounced(parameterRoles, 400)
   // 값이 비었거나 숫자가 아닌 입력칸. 이때는 계산 요청이 나가지 않으므로 이전 결과를 숨기고 알린다.
   const missing = useMemo(() => {
     if (!preview) return []
@@ -276,9 +426,20 @@ export default function HomePage() {
     if (!debouncedRequest) return
     const ctrl = new AbortController()
     setLoading(true)
-    analyze(debouncedRequest, ctrl.signal)
+    const roles = Object.fromEntries(
+      Object.entries(debouncedRoles).filter(([key]) =>
+        Object.hasOwn(debouncedRequest.parameters, key),
+      ),
+    )
+    analyze(
+      {
+        ...debouncedRequest,
+        ...(Object.keys(roles).length ? { parameter_roles: roles } : {}),
+      },
+      ctrl.signal,
+    )
       .then((r) => {
-        setAnalysis(r)
+        setAnalysis({ request: debouncedRequest, data: r })
         setAnalysisError(null)
       })
       .catch((e) => {
@@ -288,12 +449,20 @@ export default function HomePage() {
           setAnalysisError(err)
         }
       })
-      .finally(() => setLoading(false))
+      .finally(() => {
+        if (!ctrl.signal.aborted) setLoading(false)
+      })
+    return () => ctrl.abort()
+  }, [debouncedRequest, debouncedRoles])
+
+  useEffect(() => {
+    if (!debouncedRequest) return
+    const ctrl = new AbortController()
     // M4는 별개 요청이다. 실패해도 M1~M3 결과는 그대로 보인다.
     const { partition_function, temperature_variable, parameters, temperature } = debouncedRequest
     animate({ partition_function, temperature_variable, parameters, temperature }, ctrl.signal)
       .then((r) => {
-        setAnimation(r)
+        setAnimation({ request: debouncedRequest, data: r })
         setAnimationKey((k) => k + 1)
         setAnimationError(null)
       })
@@ -311,6 +480,7 @@ export default function HomePage() {
     setLatex(ex.latex)
     setVariable(ex.variable)
     setParamValues(ex.params)
+    setParameterRoles({})
     setTemperature(ex.temperature)
     setRangeMin('')
     setRangeMax('')
@@ -333,6 +503,7 @@ export default function HomePage() {
       setParamValues(
         Object.fromEntries(Object.entries(r.parameters ?? {}).map(([k, v]) => [k, String(v)])),
       )
+      setParameterRoles({})
       setTemperature(String(r.temperature ?? 1))
       setRangeMin('')
       setRangeMax('')
@@ -345,6 +516,19 @@ export default function HomePage() {
   }
 
   const currentT = Number(temperature)
+  const changeRole = (name: string, role: ParameterRoles[string] | 'auto') => {
+    setParameterRoles((previous) => {
+      const next = { ...previous }
+      if (role === 'pressure') {
+        for (const parameter of Object.keys(next)) {
+          if (next[parameter] === 'pressure') delete next[parameter]
+        }
+      }
+      if (role === 'auto') delete next[name]
+      else next[name] = role
+      return next
+    })
+  }
 
   return (
     <main>
@@ -454,14 +638,30 @@ export default function HomePage() {
         {paramNames.length > 0 && (
           <div className="row">
             {paramNames.map((name) => (
-              <NumberField
-                key={name}
-                label={name}
-                value={paramValues[name] ?? ''}
-                placeholder="값"
-                onChange={(v) => setParamValues((prev) => ({ ...prev, [name]: v }))}
-                scale={{ kind: 'auto', integer: COUNT_NAME.test(name) }}
-              />
+              <div className="field" key={name}>
+                <NumberField
+                  label={name}
+                  value={paramValues[name] ?? ''}
+                  placeholder="값"
+                  onChange={(v) => setParamValues((prev) => ({ ...prev, [name]: v }))}
+                  scale={{ kind: 'auto', integer: COUNT_NAME.test(name) }}
+                />
+                <select
+                  aria-label={`${name}의 공액량`}
+                  value={Object.hasOwn(parameterRoles, name) ? parameterRoles[name] : 'auto'}
+                  onChange={(e) =>
+                    changeRole(name, e.target.value as ParameterRoles[string] | 'auto')
+                  }
+                >
+                  <option value="auto">공액량 자동</option>
+                  {Object.entries(CONJUGATE_LABELS).map(([role, label]) => (
+                    <option key={role} value={role}>
+                      {label}
+                    </option>
+                  ))}
+                  <option value="none">공액량 없음</option>
+                </select>
+              </div>
             ))}
           </div>
         )}
@@ -504,52 +704,12 @@ export default function HomePage() {
                     block
                   />
                 </div>
-                <EChart
-                  height={200}
-                  option={{
-                    grid: { left: 56, right: 16, top: 16, bottom: 36 },
-                    tooltip: { trigger: 'axis' },
-                    xAxis: { type: 'value', name: 'T', min: 'dataMin', max: 'dataMax' },
-                    yAxis: { type: 'value', name: q.unit, scale: true },
-                    series: [
-                      {
-                        type: 'line',
-                        showSymbol: false,
-                        data: analysis.curves.temperature.map((t, i) => [
-                          t,
-                          analysis.curves[q.key][i],
-                        ]),
-                        markLine:
-                          Number.isFinite(currentT) &&
-                          currentT >= analysis.meta.temperature_range.min &&
-                          currentT <= analysis.meta.temperature_range.max
-                            ? {
-                                symbol: 'none',
-                                silent: true,
-                                data: [{ xAxis: currentT }],
-                                label: { formatter: 'T' },
-                              }
-                            : undefined,
-                        markPoint: (() => {
-                          if (q.key !== 'cv') return undefined
-                          const peak = interiorMax(analysis.curves.temperature, analysis.curves.cv)
-                          if (!peak) return undefined
-                          return {
-                            symbolSize: 10,
-                            symbol: 'circle',
-                            data: [{ coord: [peak.t, peak.y] }],
-                            label: {
-                              position: 'right',
-                              fontSize: 11,
-                              formatter: `최대 C_V = ${peak.y.toPrecision(
-                                4,
-                              )}, T = ${peak.t.toPrecision(3)}`,
-                            },
-                          }
-                        })(),
-                      },
-                    ],
-                  }}
+                <ThermoCurve
+                  grid={analysis.curves.temperature}
+                  values={analysis.curves[q.key]}
+                  temperature={currentT}
+                  unit={q.unit}
+                  peak={q.key === 'cv'}
                 />
               </div>
             ))}
@@ -559,6 +719,7 @@ export default function HomePage() {
             <Tex latex="U = -\partial \ln Z / \partial \beta" />, <Tex latex="F = -\ln Z / \beta" />
             , <Tex latex="S = \beta (U - F)" />, <Tex latex="C_V = \partial U / \partial T" />
           </p>
+          <ConjugateResults analysis={analysis} temperature={currentT} />
           {analysis.warnings.map((w) => (
             <p className="warning" key={w.code}>
               {w.message}
@@ -585,21 +746,17 @@ export default function HomePage() {
           {animation && (
             <AnimationView
               key={animationKey}
-              data={animation}
+              data={animation.data}
               recognition={analysis.recognition}
-              fetchMore={
-                debouncedRequest
-                  ? (seed) => {
-                      const { partition_function, temperature_variable, parameters, temperature } =
-                        debouncedRequest
-                      return animate(
-                        { partition_function, temperature_variable, parameters, temperature },
-                        undefined,
-                        seed,
-                      ).then((r) => r.animation.frames)
-                    }
-                  : undefined
-              }
+              fetchMore={(seed) => {
+                const { partition_function, temperature_variable, parameters, temperature } =
+                  animation.request
+                return animate(
+                  { partition_function, temperature_variable, parameters, temperature },
+                  undefined,
+                  seed,
+                ).then((r) => r.animation.frames)
+              }}
             />
           )}
         </section>

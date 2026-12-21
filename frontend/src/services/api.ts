@@ -61,7 +61,7 @@ export function analyze(req: AnalysisRequest, signal?: AbortSignal) {
 }
 
 export function animate(
-  req: Omit<AnalysisRequest, 'temperature_range'>,
+  req: Omit<AnalysisRequest, 'temperature_range' | 'parameter_roles'>,
   signal?: AbortSignal,
   seed = 42,
 ) {

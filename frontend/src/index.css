@@ -80,7 +80,7 @@ h2 {
   gap: 12px;
 }
 
-.row .field {
+.row > .field {
   flex: 1 1 120px;
 }
 
@@ -248,4 +248,24 @@ h3.sub {
 .model .muted {
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+.conjugate-results {
+  margin-top: 1.5rem;
+}
+
+.conjugate-table {
+  overflow-x: auto;
+}
+
+.conjugate-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.conjugate-table :is(th, td) {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
 }
