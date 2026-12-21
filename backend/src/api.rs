@@ -240,13 +240,19 @@ async fn animations(compute: web::Data<Compute>, body: web::Bytes) -> HttpRespon
     if map.contains_key("temperature_range") {
         return invalid("temperature_range: 정의되지 않은 필드입니다");
     }
+    if map.contains_key("parameter_roles") {
+        return invalid("parameter_roles: 정의되지 않은 필드입니다");
+    }
     let temperature = map
         .get("temperature")
         .and_then(Value::as_f64)
         .unwrap_or(1.0);
     map.insert("temperature_range".into(), Value::Null);
     let derived = match compute
-        .call("/internal/v1/derivations", &Value::Object(map))
+        .call(
+            "/internal/v1/derivations?include_conjugates=false",
+            &Value::Object(map),
+        )
         .await
     {
         Ok(v) => v,

@@ -25,8 +25,12 @@ spec = describe "기호 미분" $ do
   it "변수가 없는 식의 미분은 0" $
     diff "beta" (Fn LogGamma (Add [Sym "N", Num 1])) `shouldBe` Right (Num 0)
 
-  it "온도에 의존하는 감마 함수는 거부" $
-    diff "beta" (Fn Gamma (Sym "beta")) `shouldSatisfy` either (const True) (const False)
+  it "계승의 연속 미분에서 디감마와 트라이감마를 사용한다" $ do
+    let x = Add [Sym "N", Num 1]
+        normalized = Add [Num 1, Sym "N"]
+    diff "N" (Fn LogGamma x) `shouldBe` Right (Fn Digamma normalized)
+    diff "N" (Fn Digamma x) `shouldBe` Right (Fn Trigamma normalized)
+    diff "N" (Fn Gamma x) `shouldBe` Right (Mul [Fn Gamma normalized, Fn Digamma normalized])
 
   it "최소 정리: 0·1 제거, 숫자 계산, 합 펼치기" $ do
     tidy (Add [Num 1, Add [Sym "x", Num 2], Mul [Num 0, Sym "y"]]) `shouldBe` Add [Num 3, Sym "x"]

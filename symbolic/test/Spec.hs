@@ -124,11 +124,23 @@ main = hspec $ do
       (st2, _) <- call methodPost ["internal", "v1", "derive"] (encode (object ["ln_z" .= x', "t" .= x']))
       st2 `shouldBe` 400
 
-    it "derive: 온도에 의존하는 감마 함수는 422 unsupported-derivation" $ do
-      let lnZ = Fn LogGamma (Sym "beta")
+    it "derive: 온도에 의존하는 트라이감마는 422 unsupported-derivation" $ do
+      let lnZ = Fn Trigamma (Sym "beta")
       (st, body) <- call methodPost ["internal", "v1", "derive"] (encode (object ["ln_z" .= lnZ]))
       st `shouldBe` 422
       errorCode body `shouldBe` Just "unsupported-derivation"
+
+    it "conjugates: P를 유도하고 압력이 부피에 무관하면 G와 H만 반환한다" $ do
+      let v = Sym "V"
+          lnZ = Mul [Sym "beta", v]
+          req = encode (object ["ln_z" .= lnZ, "signs" .= object ["V" .= (1 :: Int)], "volume" .= ("V" :: T.Text)])
+      (st, body) <- call methodPost ["internal", "v1", "conjugates"] req
+      st `shouldBe` 200
+      let fields = withObject "response" $ \o -> do
+            p <- o .: "conjugates" >>= withObject "conjugates" (.: "V") >>= withObject "V" (.: "expr")
+            ks <- o .: "derived" >>= withObject "derived" (pure . length)
+            pure (p :: Expr, ks)
+      (decode body >>= parseMaybe fields) `shouldBe` Just (Num 1, 2)
 
     it "메서드가 다르면 405, 없는 경로는 404" $ do
       (st1, _) <- call methodGet ["internal", "v1", "echo"] ""

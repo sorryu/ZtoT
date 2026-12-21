@@ -24,6 +24,7 @@ library
   import:          shared
   hs-source-dirs:  src
   exposed-modules:
+    Conjugates
     Diff
     Display
     Expr

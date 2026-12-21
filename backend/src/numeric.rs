@@ -655,7 +655,11 @@ pub fn apply(
             entry.insert("per_particle".into(), (values[i] / n).into());
         }
     }
-    let mut out = Map::new();
+    let mut out = response
+        .get("curves")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
     out.insert("temperature".into(), curves.temperature.into());
     for (key, values) in KEYS.iter().zip(curves.values) {
         out.insert((*key).into(), values.into());

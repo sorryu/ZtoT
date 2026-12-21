@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from . import engine
+from .conjugates import Role
 from .errors import ApiError
 
 app = FastAPI(title="ZtoT compute")
@@ -40,6 +41,12 @@ class ParseRequest(BaseModel):
 class DerivationRequest(ParseRequest):
     temperature: float
     temperature_range: TemperatureRange | None = None
+    parameter_roles: dict[str, Role] = Field(default_factory=dict)
+
+    @field_validator("parameter_roles")
+    @classmethod
+    def _role_names(cls, value: dict) -> dict:
+        return cls._names(value)
 
     @field_validator("temperature_range")
     @classmethod
@@ -86,7 +93,7 @@ def parse(req: ParseRequest) -> dict:
 
 
 @app.post("/internal/v1/derivations")
-def derivations(req: DerivationRequest) -> dict:
+def derivations(req: DerivationRequest, include_conjugates: bool = True) -> dict:
     rng = req.temperature_range.model_dump() if req.temperature_range else None
     return engine.derive(
         req.partition_function,
@@ -94,4 +101,6 @@ def derivations(req: DerivationRequest) -> dict:
         req.parameters,
         req.temperature,
         rng,
+        req.parameter_roles,
+        include_conjugates=include_conjugates,
     )

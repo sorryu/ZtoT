@@ -57,6 +57,8 @@ def test_factorial_becomes_gamma() -> None:
     n = sp.Symbol("N")
     expr = exprtree.factorial_to_gamma(sp.log(sp.factorial(n)) + sp.factorial(n))
     assert expr == sp.loggamma(n + 1) + sp.gamma(n + 1)
+    _roundtrip(sp.polygamma(0, n + 1))
+    _roundtrip(sp.polygamma(1, n + 1))
 
 
 @pytest.mark.parametrize(

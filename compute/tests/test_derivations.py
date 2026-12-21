@@ -101,6 +101,79 @@ def test_ideal_gas_is_product_of_quadratic() -> None:
     assert single == {"type": "B", "inferred": {"degrees_of_freedom": 3.0}}
 
 
+@pytest.mark.parametrize("n", [50, 6.022e23])
+def test_ideal_gas_conjugates_and_state_functions(n) -> None:
+    v, t, m, h = 9, 2, 3, 4
+    latex = r"\frac{V^N}{N!} \left(\frac{2\pi m}{\beta h^2}\right)^{3N/2}"
+    data = post(latex, {"V": v, "N": n, "m": m, "h": h}, t).json()
+    amounts = {item["role"]: item["value"] for item in data["conjugates"]}
+    assert amounts["pressure"] * v == pytest.approx(n * t, rel=1e-12)
+    thermal_wavelength = h / math.sqrt(2 * math.pi * m * t)
+    if n == 50:
+        psi = sum(1 / k for k in range(1, n + 1)) - 0.5772156649015329
+        assert amounts["chemical_potential"] == pytest.approx(
+            t * (psi + math.log(thermal_wavelength**3 / v)), rel=1e-12
+        )
+    else:
+        assert amounts["chemical_potential"] == pytest.approx(
+            t * math.log(n * thermal_wavelength**3 / v), rel=1e-6
+        )
+    derived = {key: item["value"] for key, item in data["derived"].items()}
+    assert derived["g"] == pytest.approx(data["thermodynamics"]["f"]["value"] + n * t, rel=1e-12)
+    assert derived["h"] == pytest.approx(2.5 * n * t, rel=1e-12)
+    assert derived["cp"] == pytest.approx(2.5 * n, rel=1e-12)
+    assert derived["kappa_t"] == pytest.approx(v / (n * t), rel=1e-12, abs=0)
+    assert data["curves"]["p"] == pytest.approx(
+        [n * point / v for point in data["curves"]["temperature"]], rel=1e-12
+    )
+
+
+def test_paramagnet_and_van_der_waals_equations() -> None:
+    n, mu, b_field, t = 13, 0.7, -0.8, 2
+    data = post(r"(2\cosh(\beta\mu B))^N", {"N": n, "mu": mu, "B": b_field}, t).json()
+    magnetization = next(item for item in data["conjugates"] if item["role"] == "magnetization")
+    assert magnetization["value"] == pytest.approx(n * mu * math.tanh(mu * b_field / t), rel=1e-12)
+    assert "p" not in data["curves"]
+
+    v, a, b = 20, 0.8, 0.15
+    van_der_waals = r"\frac{(V-N b)^N}{N!}\beta^{-3N/2} e^{\beta a N^2/V}"
+    data = post(van_der_waals, {"V": v, "a": a, "b": b, "N": n}, t).json()
+    p = next(item["value"] for item in data["conjugates"] if item["role"] == "pressure")
+    assert (p + a * n**2 / v**2) * (v - n * b) == pytest.approx(n * t, rel=1e-12)
+    dp_dv = -n * t / (v - n * b) ** 2 + 2 * a * n**2 / v**3
+    dp_dt = n / (v - n * b)
+    assert data["derived"]["kappa_t"]["value"] == pytest.approx(-1 / (v * dp_dv), rel=1e-12)
+    expected_cp = 1.5 * n - t * dp_dt**2 / dp_dv
+    assert data["derived"]["cp"]["value"] == pytest.approx(expected_cp, rel=1e-12)
+
+
+def test_conjugates_respect_roles_and_discrete_ising_default() -> None:
+    ising = post(r"(2\cosh(\beta J))^N + (2\sinh(\beta J))^N", {"J": 1, "N": 8}).json()
+    assert ising["model"]["id"] == "ising-1d"
+    assert ising["conjugates"] == []
+    assert ising["derived"] == {}
+    assert "p" not in ising["curves"]
+
+    data = post(
+        r"V x e^{-\beta L^2/2}",
+        {"V": 1, "x": 4, "L": 3},
+        parameter_roles={"x": "pressure", "absent": "magnetization"},
+    ).json()
+    assert {item["parameter"]: item["value"] for item in data["conjugates"]} == {"x": 0.25, "L": 3}
+    disabled = post(r"V", {"V": 1}, parameter_roles={"V": "none"}).json()
+    assert disabled["conjugates"] == []
+    invalid = post(r"V", {"V": 1}, parameter_roles={"V": "volume"})
+    assert invalid.status_code == 400
+    duplicate = post(r"V x", {"V": 1, "x": 2}, parameter_roles={"V": "pressure", "x": "pressure"})
+    assert duplicate.status_code == 400
+
+
+def test_zero_pressure_slope_omits_singular_response_functions() -> None:
+    data = post(r"e^{\beta V}", {"V": 2}).json()
+    assert data["conjugates"][0]["value"] == 1
+    assert set(data["derived"]) == {"g", "h"}
+
+
 def test_harmonic_series_closed_form() -> None:
     r = post(r"\sum_{n=0}^{\infty} e^{-\beta\hbar\omega(n+1/2)}", {"hbar": 1, "omega": 1})
     assert r.status_code == 200
@@ -164,8 +237,9 @@ def test_displayed_expressions_match_values() -> None:
         assert math.isclose(value, th[key]["value"], rel_tol=1e-9), key
 
 
-def test_entropy_shown_as_beta_u_plus_ln_z() -> None:
+def test_entropy_shown_as_beta_u_plus_ln_z(monkeypatch) -> None:
     # 통째로 정리하면 log((e^{βε}+1)e^{-βε}) 꼴이 나왔다. S = βU + ln Z로 조립해 보여 준다.
+    monkeypatch.delenv("SYMBOLIC_URL", raising=False)  # 아래 항 순서는 SymPy의 표시 규칙이다.
     th = post(r"1 + e^{-\beta \epsilon}", {"epsilon": 1.0}).json()["thermodynamics"]
     assert th["s"]["expression_latex"] == (
         r"\frac{\beta \epsilon}{e^{\beta \epsilon} + 1}"

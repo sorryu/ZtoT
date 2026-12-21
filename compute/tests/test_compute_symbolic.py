@@ -14,7 +14,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app import engine
+from app import conjugates, engine
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 CASES = sorted(GOLDEN_DIR.glob("*.json"))
@@ -71,6 +71,33 @@ def test_symbolic_path_uses_haskell_latex_and_t(monkeypatch) -> None:
     assert result["thermodynamics"]["u"]["expression_latex"] == (
         r"\frac{\epsilon}{e^{\frac{\epsilon}{T}} + 1}"
     )
+
+
+@needs_symbolic
+def test_conjugates_use_haskell_with_factorial_and_temperature_t(monkeypatch) -> None:
+    latex = r"\frac{V^N T^{3N/2}}{N!}"
+    params = {"V": 12, "N": 6.022e23}
+    monkeypatch.delenv("SYMBOLIC_URL", raising=False)
+    fallback = engine.derive(latex, "T", params, 2, None)
+    monkeypatch.setenv("SYMBOLIC_URL", URL)
+
+    def unexpected_fallback(*args, **kwargs):
+        pytest.fail("공액량 계산이 Haskell symbolic을 사용하지 않았습니다.")
+
+    monkeypatch.setattr(conjugates, "_sympy_equations", unexpected_fallback)
+    actual = engine.derive(latex, "T", params, 2, None)
+    for item, expected in zip(actual["conjugates"], fallback["conjugates"], strict=True):
+        assert item["parameter"] == expected["parameter"]
+        assert _close(item["value"], expected["value"])
+        assert r"\beta" not in item["expression_latex"]
+    assert r"\psi" in next(
+        item["expression_latex"]
+        for item in actual["conjugates"]
+        if item["role"] == "chemical_potential"
+    )
+    assert actual["curves"]["p"] == pytest.approx(fallback["curves"]["p"], rel=REL_TOL)
+    for key, expected in fallback["derived"].items():
+        assert _close(actual["derived"][key]["value"], expected["value"])
 
 
 def test_unreachable_symbolic_falls_back_to_sympy(monkeypatch, caplog) -> None:

@@ -6,16 +6,19 @@ module Server
   )
 where
 
+import Conjugates (deriveConjugates)
 import Control.Monad (unless)
 import Data.Aeson
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString qualified as BS
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Diff (Derived (..), DiffError (..), deriveThermo)
-import Display (Shown (..), displayForms, render)
+import Display (Shown (..), best, displayForms, render)
 import Expr (Expr)
 import Json ()
 import Network.HTTP.Types
@@ -51,15 +54,41 @@ app req respond = case (requestMethod req, pathInfo req) of
                       "display_latex" .= four (toJSON . render temp)
                     ]
     | otherwise -> respond notAllowed
+  (m, ["internal", "v1", "conjugates"])
+    | m == methodPost -> withBody conjugatesRequest req respond $ \(lnZ, temp, signs, volume) ->
+        respond $ case deriveConjugates lnZ signs volume of
+          Left (Unsupported msg) -> apiError status422 "unsupported-derivation" msg
+          Right (quantities, derived) ->
+            let shown e = object ["expr" .= e, "latex" .= render temp (best e)]
+             in json status200 (object ["conjugates" .= fmap shown quantities, "derived" .= fmap shown derived])
+    | otherwise -> respond notAllowed
   _ -> respond (apiError status404 "not-found" "없는 경로입니다.")
 
 -- | @{"ln_z": <식 트리>, "temperature_variable": "beta" | "T"}@(온도 변수는 선택, 기본 @beta@).
 -- 다른 필드는 받지 않는다.
 deriveRequest :: Value -> Parser (Expr, Text)
 deriveRequest = withObject "derive request" $ \o -> do
-  case filter (`notElem` ["ln_z", "temperature_variable"]) (map Key.toText (KeyMap.keys o)) of
+  checkKeys o ["ln_z", "temperature_variable"]
+  readExpression o
+
+conjugatesRequest :: Value -> Parser (Expr, Text, Map Text Integer, Maybe Text)
+conjugatesRequest = withObject "conjugates request" $ \o -> do
+  checkKeys o ["ln_z", "temperature_variable", "signs", "volume"]
+  (lnZ, temp) <- readExpression o
+  signs <- o .: "signs"
+  volume <- o .:? "volume"
+  unless (all (`elem` [-1, 1]) signs) $ fail "공액량의 부호는 -1 또는 1입니다."
+  unless (all (\v -> Map.lookup v signs == Just 1) volume) $ fail "부피의 미분 부호는 1입니다."
+  pure (lnZ, temp, signs, volume)
+
+checkKeys :: Object -> [Text] -> Parser ()
+checkKeys o allowed =
+  case filter (`notElem` allowed) (map Key.toText (KeyMap.keys o)) of
     [] -> pure ()
     extra -> fail ("허용되지 않은 필드: " <> T.unpack (T.intercalate ", " extra))
+
+readExpression :: Object -> Parser (Expr, Text)
+readExpression o = do
   temp <- o .:? "temperature_variable" .!= "beta"
   unless (temp `elem` ["beta", "T"]) $ fail "temperature_variable은 beta 또는 T입니다."
   lnZ <- o .: "ln_z"

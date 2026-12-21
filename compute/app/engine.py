@@ -14,7 +14,7 @@ import sympy as sp
 from sympy.core.function import AppliedUndef
 from sympy.parsing.latex import parse_latex
 
-from . import checks, exprtree, models, symbolic
+from . import checks, conjugates, exprtree, models, symbolic
 from .errors import ApiError
 
 MAX_LATEX_LENGTH = 500
@@ -378,6 +378,9 @@ def derive(
     parameters: dict,
     temperature: float,
     temperature_range: dict | None,
+    parameter_roles: dict[str, conjugates.Role] | None = None,
+    *,
+    include_conjugates: bool = True,
 ) -> dict:
     parsed = parse(latex, temperature_variable, parameters)
     subs = _param_subs(parameters, parsed["parameters"])
@@ -404,9 +407,12 @@ def derive(
         shown_latex = None
 
     trees = numeric_trees({"ln_z": ln_z, **exprs})
-    numeric = {k: numeric_subs(v, subs) for k, v in exprs.items()}
-    funcs = {k: sp.lambdify(BETA, v, modules="mpmath") for k, v in numeric.items()}
-    z_num = sp.lambdify(BETA, numeric_subs(z_closed, subs), modules="mpmath")
+
+    def compile_expr(expr: sp.Expr):
+        return sp.lambdify(BETA, numeric_subs(expr, subs), modules="mpmath")
+
+    funcs = {k: compile_expr(v) for k, v in exprs.items()}
+    z_num = compile_expr(z_closed)
 
     recognition, warnings, gap = recognize(z, subs, temperature_range)
 
@@ -454,17 +460,34 @@ def derive(
     if count:
         for key in ("f", "u", "s", "cv"):
             thermodynamics[key]["per_particle"] = float(mpmath.mpf(values[key]) / count)
-    return {
+    model = models.infer(z, subs, recognition)
+    result = {
         "parse": parsed["parse"],
         "thermodynamics": thermodynamics,
         "curves": curves,
         "recognition": recognition,
-        "model": models.infer(z, subs, recognition),
+        "model": model,
         "warnings": warnings,
         "checks": checks.run_checks(curves, recognition, evaluate),
         "temperature_range": temperature_range,
         "trees": trees,
     }
+    if include_conjugates:
+        roles = conjugates.resolve(parsed["parameters"], parameter_roles or {}, model["id"])
+        items, derived, pressure = conjugates.build(
+            ln_z,
+            exprs,
+            roles,
+            parsed["temp_name"],
+            temperature,
+            grid,
+            compile_expr,
+            lambda expr: _display(_simplify(expr), parsed["temp_name"]),
+        )
+        result.update(conjugates=items, derived=derived)
+        if pressure is not None:
+            curves["p"] = pressure
+    return result
 
 
 def numeric_trees(exprs: dict[str, sp.Expr]) -> dict | None:

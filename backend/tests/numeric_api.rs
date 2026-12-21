@@ -75,7 +75,10 @@ async fn analyse(compute: Compute, data: &Value) -> Value {
 #[actix_web::test]
 async fn rust_numeric_replaces_curves() {
     let data = fixture();
-    let url = fake_compute(compute_response(&data, data["trees"].clone())).await;
+    let mut response = compute_response(&data, data["trees"].clone());
+    let pressure = data["curves"]["temperature"].clone();
+    response["curves"]["p"] = pressure.clone();
+    let url = fake_compute(response).await;
     let out = analyse(Compute::new(url).with_numeric_rust(true), &data).await;
     for key in ["f", "u", "s", "cv"] {
         let v = out["thermodynamics"][key]["value"].as_f64().unwrap();
@@ -89,6 +92,7 @@ async fn rust_numeric_replaces_curves() {
         let (a, b) = (curve[100].as_f64().unwrap(), golden[100].as_f64().unwrap());
         assert!(((a - b) / b).abs() < 1e-12, "{key}[100]: {a} != {b}");
     }
+    assert_eq!(out["curves"]["p"], pressure);
     assert!(out["meta"]["temperature_range"].is_object());
 }
 
