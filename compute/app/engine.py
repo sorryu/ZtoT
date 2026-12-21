@@ -14,7 +14,7 @@ import sympy as sp
 from sympy.core.function import AppliedUndef
 from sympy.parsing.latex import parse_latex
 
-from . import models
+from . import checks, models
 from .errors import ApiError
 
 MAX_LATEX_LENGTH = 500
@@ -424,6 +424,7 @@ def derive(
         "recognition": recognition,
         "model": models.infer(z, subs, recognition),
         "warnings": warnings,
+        "checks": checks.run_checks(curves, recognition, evaluate),
         "temperature_range": temperature_range,
     }
 
