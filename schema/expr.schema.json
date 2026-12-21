@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sorryu/ZtoT/schema/expr.schema.json",
+  "title": "ZtoT 식 트리",
+  "description": "층 사이(Python compute · Haskell symbolic · Rust numeric)에서 주고받는 식. 합·곱·적분은 넣지 않는다(Python이 닫은 뒤 넘긴다). 계승은 gamma·loggamma로 바꿔 넣는다.",
+  "$ref": "#/$defs/expr",
+  "$defs": {
+    "expr": {
+      "oneOf": [
+        { "$ref": "#/$defs/num" },
+        { "$ref": "#/$defs/float" },
+        { "$ref": "#/$defs/const" },
+        { "$ref": "#/$defs/sym" },
+        { "$ref": "#/$defs/nary" },
+        { "$ref": "#/$defs/pow" },
+        { "$ref": "#/$defs/unary" }
+      ]
+    },
+    "integer": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" },
+    "num": {
+      "description": "유리수 p/q. 정밀도 손실이 없게 문자열 정수로 둔다. q > 0, 기약분수.",
+      "type": "object",
+      "properties": {
+        "op": { "const": "num" },
+        "p": { "$ref": "#/$defs/integer" },
+        "q": { "type": "string", "pattern": "^[1-9][0-9]*$" }
+      },
+      "required": ["op", "p", "q"],
+      "additionalProperties": false
+    },
+    "float": {
+      "description": "부동소수. v는 10진 문자열, dps는 유효 자릿수(정밀도).",
+      "type": "object",
+      "properties": {
+        "op": { "const": "float" },
+        "v": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$" },
+        "dps": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["op", "v"],
+      "additionalProperties": false
+    },
+    "const": {
+      "type": "object",
+      "properties": {
+        "op": { "const": "const" },
+        "name": { "enum": ["pi", "e"] }
+      },
+      "required": ["op", "name"],
+      "additionalProperties": false
+    },
+    "sym": {
+      "description": "기호. 온도 변수 beta와 파라미터 이름.",
+      "type": "object",
+      "properties": {
+        "op": { "const": "sym" },
+        "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$" }
+      },
+      "required": ["op", "name"],
+      "additionalProperties": false
+    },
+    "nary": {
+      "type": "object",
+      "properties": {
+        "op": { "enum": ["add", "mul"] },
+        "args": { "type": "array", "items": { "$ref": "#/$defs/expr" }, "minItems": 2 }
+      },
+      "required": ["op", "args"],
+      "additionalProperties": false
+    },
+    "pow": {
+      "description": "args = [밑, 지수]",
+      "type": "object",
+      "properties": {
+        "op": { "const": "pow" },
+        "args": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/expr" },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": ["op", "args"],
+      "additionalProperties": false
+    },
+    "unary": {
+      "type": "object",
+      "properties": {
+        "op": { "enum": ["exp", "log", "sinh", "cosh", "tanh", "loggamma", "gamma"] },
+        "args": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/expr" },
+          "minItems": 1,
+          "maxItems": 1
+        }
+      },
+      "required": ["op", "args"],
+      "additionalProperties": false
+    }
+  }
+}

@@ -14,7 +14,7 @@ import sympy as sp
 from sympy.core.function import AppliedUndef
 from sympy.parsing.latex import parse_latex
 
-from . import checks, models
+from . import checks, exprtree, models
 from .errors import ApiError
 
 MAX_LATEX_LENGTH = 500
@@ -318,11 +318,7 @@ def numeric_subs(expr: sp.Expr, subs: dict) -> sp.Expr:
     """수치 평가용 대입. 계승을 감마 함수로 바꾸고(ln N! → ln Γ(N+1)) 값은 Float로 넣어,
     N = 6×10²³ 같은 큰 정수에서 SymPy가 N!을 정확한 정수로 계산하다 멈추지 않게 한다.
     유형 인식(`_product_structure`)은 정수 대입이 필요하므로 원래 `subs`를 그대로 쓴다."""
-    expr = expr.replace(
-        lambda e: isinstance(e, sp.log) and isinstance(e.args[0], sp.factorial),
-        lambda e: sp.loggamma(e.args[0].args[0] + 1),
-    )
-    expr = expr.replace(lambda e: isinstance(e, sp.factorial), lambda e: sp.gamma(e.args[0] + 1))
+    expr = exprtree.factorial_to_gamma(expr)
     return expr.subs({k: sp.Float(v, mpmath.mp.dps) for k, v in subs.items()})
 
 
