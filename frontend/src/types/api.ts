@@ -34,6 +34,20 @@ export interface ParseResponse {
 }
 
 export type QuantityKey = 'f' | 'u' | 's' | 'cv'
+export type ConjugateRole = 'pressure' | 'chemical_potential' | 'magnetization' | 'tension'
+export type ParameterRoles = Record<string, ConjugateRole | 'none'>
+export type DerivedKey = 'g' | 'h' | 'kappa_t' | 'cp'
+
+export interface EquationValue {
+  label_latex: string
+  expression_latex: string
+  value: number
+}
+
+export interface Conjugate extends EquationValue {
+  parameter: string
+  role: ConjugateRole
+}
 
 export interface ThermodynamicValue {
   expression_latex: string
@@ -81,7 +95,9 @@ export interface InferredModel {
 export interface AnalysisResponse {
   parse: { expression_latex: string; variables: Variables }
   thermodynamics: Record<QuantityKey, ThermodynamicValue>
-  curves: Record<QuantityKey | 'temperature', number[]>
+  curves: Record<QuantityKey | 'temperature', number[]> & { p?: (number | null)[] }
+  conjugates?: Conjugate[]
+  derived?: Partial<Record<DerivedKey, EquationValue>>
   recognition: Recognition
   model: InferredModel
   warnings: Warning[]
@@ -138,6 +154,7 @@ export interface AnalysisRequest {
   parameters: Parameters
   temperature: number
   temperature_range?: TemperatureRange
+  parameter_roles?: ParameterRoles
 }
 
 /** 자연어 → Z 추론 결과. partition_function이 null이면 물리계로 해석하지 못한 것이다(이유는 system). */
